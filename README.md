@@ -15,6 +15,8 @@ text, slides and video — the platform is not tied to any particular subject.
 > still missing is listed under [Roadmap](#roadmap) and [Known limitations](#known-limitations).
 >
 > **Live:** https://uniprep.pods.io.vn (Google Cloud Run, deployed from `main`).
+> **API specification:** Swagger UI at https://uniprep.pods.io.vn/docs, OpenAPI JSON at
+> https://uniprep.pods.io.vn/docs-json (YAML: `/docs-yaml`).
 
 ### Feature overview
 

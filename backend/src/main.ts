@@ -74,7 +74,8 @@ async function bootstrap() {
 	/**
 	 * Bản deploy (Cloud Run) chạy một tiến trình duy nhất: backend phục vụ luôn frontend đã build.
 	 * Bật khi có `FRONTEND_DIST` (thư mục `frontend/dist`). Mọi GET không thuộc `/api`, `/uploads`,
-	 * `/docs` và không khớp tệp tĩnh thì trả `index.html` để React Router xử lý.
+	 * Swagger (`/docs`, `/docs-json`, `/docs-yaml`) và không khớp tệp tĩnh thì trả `index.html` để
+	 * React Router xử lý.
 	 * Ở máy dev biến này để trống: frontend chạy bằng Vite như cũ.
 	 */
 	const frontendDist = configService.get<string>('FRONTEND_DIST');
@@ -85,7 +86,7 @@ async function bootstrap() {
 		app.use((req: Request, res: Response, next: NextFunction) => {
 			if (
 				req.method !== 'GET' ||
-				/^\/(api|uploads|docs)(\/|$)/.test(req.path) ||
+				/^\/(api|uploads|docs)(\/|$)|^\/docs-(json|yaml)$/.test(req.path) ||
 				!req.accepts('html')
 			) {
 				next();
