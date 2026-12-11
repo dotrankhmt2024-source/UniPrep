@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { solve } from '../analytics/risk/clingo.runner';
 import type { StudentLearningContext } from './dto/run-prompt-intervention.dto';
 
 export interface ParsedPromptIntent {
@@ -22,7 +23,7 @@ export interface AspEvaluationResult {
 @Injectable()
 export class AspEvaluatorService {
 	/**
-	 * Khối 1: Phân tích prompt của giảng viên và đánh giá "Yêu cầu đủ rõ?"
+	 * Khối 1: Phân tích prompt của giảng viên (đối chiếu từ khoá, chưa phải ASP) và đánh giá "Yêu cầu đủ rõ?"
 	 */
 	evaluatePromptClarity(prompt: string): ParsedPromptIntent {
 		const cleanPrompt = prompt.trim().toLowerCase();
@@ -95,117 +96,172 @@ export class AspEvaluatorService {
 	}
 
 	/**
-	 * Khối 2: ASP đánh giá context của từng sinh viên xem có thoả mãn điều kiện gửi push hay không
+	 * Khối 2: ASP (clingo) quyết định học viên nào cần gửi, cho cả nhóm trong một lần giải.
+	 *
+	 * Mỗi tiêu chí trích từ prompt là một luật `trigger/2`; luật ngoại lệ dùng phủ định mặc định:
+	 * khớp tiêu chí nhưng vừa được can thiệp trong 7 ngày (`recent/1`) thì không gửi lại — cùng quy tắc
+	 * với bộ lập kế hoạch can thiệp của cảnh báo sớm. Lý do trả về dựng từ đúng các luật đã kích hoạt.
 	 */
-	evaluateStudent(
-		context: StudentLearningContext,
+	async evaluateStudents(
+		contexts: StudentLearningContext[],
 		criteria: ParsedPromptIntent['targetCriteria'],
-	): AspEvaluationResult {
-		const triggers: string[] = [];
-
-		// Kiểm tra tiêu chí tiến độ thấp
-		if (
-			criteria.maxProgressPercent !== undefined &&
-			context.progressPercent <= criteria.maxProgressPercent
-		) {
-			triggers.push(`Tiến độ học tập thấp (${context.progressPercent}%)`);
-		}
-
-		// Kiểm tra bài tập/học liệu quá hạn
-		if (
-			criteria.minOverdueLessons !== undefined &&
-			context.overdueLessonsCount >= criteria.minOverdueLessons
-		) {
-			triggers.push(
-				`Có ${context.overdueLessonsCount} bài học/nội dung quá hạn`,
+		recentlyIntervened: ReadonlySet<string>,
+	): Promise<Map<string, AspEvaluationResult>> {
+		const out = new Map<string, AspEvaluationResult>();
+		if (!contexts.length) return out;
+		const facts: string[] = [];
+		if (criteria.maxProgressPercent !== undefined)
+			facts.push(
+				`max_progress(${Math.round(criteria.maxProgressPercent * 100)}).`,
 			);
-		}
-
-		// Kiểm tra số ngày không hoạt động
-		if (
-			criteria.minInactiveDays !== undefined &&
-			context.daysSinceLastActivity !== null &&
-			context.daysSinceLastActivity >= criteria.minInactiveDays
-		) {
-			triggers.push(
-				`Không hoạt động trong ${context.daysSinceLastActivity} ngày qua`,
+		if (criteria.minOverdueLessons !== undefined)
+			facts.push(`min_overdue(${Math.round(criteria.minOverdueLessons)}).`);
+		if (criteria.minInactiveDays !== undefined)
+			facts.push(`min_inactive(${Math.round(criteria.minInactiveDays)}).`);
+		if (criteria.onlyAtRisk) facts.push('only_at_risk.');
+		contexts.forEach((context, index) => {
+			const s = `s${index}`;
+			facts.push(`student(${s}).`);
+			facts.push(
+				`progress(${s},${Math.round(context.progressPercent * 100)}).`,
 			);
+			facts.push(`overdue(${s},${Math.round(context.overdueLessonsCount)}).`);
+			if (context.daysSinceLastActivity !== null)
+				facts.push(
+					`inactive(${s},${Math.round(context.daysSinceLastActivity)}).`,
+				);
+			if (context.latestRiskPrediction?.isAtRisk) facts.push(`at_risk(${s}).`);
+			if (recentlyIntervened.has(context.userId)) facts.push(`recent(${s}).`);
+		});
+		const answer = await solve(
+			[PROMPT_TARGETING_RULES, facts.join('\n')].join('\n'),
+		);
+
+		const triggers = new Map<number, Set<string>>();
+		const push = new Set<number>();
+		const heldBack = new Set<number>();
+		for (const atom of answer.atoms) {
+			const trigger = atom.match(/^trigger\(s(\d+),(\w+)\)$/);
+			if (trigger) {
+				const index = Number(trigger[1]);
+				if (!triggers.has(index)) triggers.set(index, new Set());
+				triggers.get(index)!.add(trigger[2]);
+				continue;
+			}
+			const pushed = atom.match(/^push\(s(\d+)\)$/);
+			if (pushed) push.add(Number(pushed[1]));
+			const held = atom.match(/^held_back\(s(\d+)\)$/);
+			if (held) heldBack.add(Number(held[1]));
 		}
 
-		// Kiểm tra cờ rủi ro từ model
-		if (
-			criteria.onlyAtRisk &&
-			context.latestRiskPrediction &&
-			context.latestRiskPrediction.isAtRisk
-		) {
-			triggers.push(
-				`Hệ thống dự báo rủi ro mức: ${context.latestRiskPrediction.riskLevel}`,
-			);
-		}
-
-		// Nếu không có tiêu chí nào khớp nhưng học viên có bất kỳ dấu hiệu chậm tiến độ nào (tiến độ < 50% hoặc trễ bài)
-		if (
-			triggers.length === 0 &&
-			(context.progressPercent < 50 || context.overdueLessonsCount > 0)
-		) {
-			triggers.push('Phát hiện dấu hiệu chậm tiến độ chung');
-		}
-
-		if (triggers.length > 0) {
-			return {
-				shouldPush: true,
-				reason: `Đạt điều kiện can thiệp: ${triggers.join('; ')}`,
-			};
-		}
-
-		return {
-			shouldPush: false,
-			reason: `Không đạt tiêu chí cảnh báo (tiến độ: ${context.progressPercent}%, quá hạn: ${context.overdueLessonsCount} bài)`,
-		};
+		contexts.forEach((context, index) => {
+			const fired = triggers.get(index) ?? new Set<string>();
+			const reasons: string[] = [];
+			if (fired.has('low_progress'))
+				reasons.push(`Tiến độ học tập thấp (${context.progressPercent}%)`);
+			if (fired.has('overdue'))
+				reasons.push(
+					`Có ${context.overdueLessonsCount} bài học/nội dung quá hạn`,
+				);
+			if (fired.has('inactive'))
+				reasons.push(
+					`Không hoạt động trong ${context.daysSinceLastActivity} ngày qua`,
+				);
+			if (fired.has('at_risk'))
+				reasons.push(
+					`Hệ thống dự báo rủi ro mức: ${context.latestRiskPrediction?.riskLevel}`,
+				);
+			if (push.has(index))
+				out.set(context.userId, {
+					shouldPush: true,
+					reason: `Đạt điều kiện can thiệp: ${reasons.join('; ')}`,
+				});
+			else if (heldBack.has(index))
+				out.set(context.userId, {
+					shouldPush: false,
+					reason: `Khớp tiêu chí (${reasons.join('; ')}) nhưng đã được can thiệp trong 7 ngày qua nên không gửi lại`,
+				});
+			else
+				out.set(context.userId, {
+					shouldPush: false,
+					reason: `Không đạt tiêu chí cảnh báo (tiến độ: ${context.progressPercent}%, quá hạn: ${context.overdueLessonsCount} bài)`,
+				});
+		});
+		return out;
 	}
 
 	/**
-	 * Khối 3: Kiểm tra nội dung LLM soạn có bám sát dữ kiện thực tế không (Anti-hallucination / Grounding Check)
+	 * Khối 3: kiểm chứng nội dung LLM soạn (chống ảo giác số liệu). Mọi con số trong tin nhắn phải nằm
+	 * trong tập số được phép: số liệu thật của học viên và số có sẵn trong dữ kiện gửi cho LLM (prompt
+	 * của giảng viên, tên bài). Sai ⇒ tin bị chặn, không gửi.
 	 */
 	checkGrounding(
 		generatedContent: string,
 		context: StudentLearningContext,
+		allowedNumbers: ReadonlySet<number>,
 	): { passed: boolean; issues: string[] } {
 		const issues: string[] = [];
 		const contentLower = generatedContent.toLowerCase();
 
-		// 1. Kiểm tra nếu nội dung khẳng định hoàn thành hết nhưng tiến độ thực tế còn thấp
 		if (
 			(contentLower.includes('100%') ||
 				contentLower.includes('hoàn thành hết')) &&
 			context.progressPercent < 80
 		) {
 			issues.push(
-				`Nội dung thông báo khẳng định hoàn thành nhưng tiến độ thực tế chỉ là ${context.progressPercent}%.`,
+				`Nội dung khẳng định đã hoàn thành nhưng tiến độ thực tế chỉ là ${context.progressPercent}%.`,
 			);
 		}
-
-		// 2. Nếu trong thông báo có nêu con số % tiến độ, kiểm tra xem có khớp với dữ kiện thật không (sai số cho phép <= 5%)
-		const mentionedPercents = [
-			...generatedContent.matchAll(/(\d+(?:\.\d+)?)\s*%/g),
-		].map((m) => Number(m[1]));
-		for (const pct of mentionedPercents) {
-			const matchesProgress = Math.abs(pct - context.progressPercent) <= 5;
-			const matchesQuizScore =
-				context.averageQuizScorePercent !== null &&
-				Math.abs(pct - context.averageQuizScorePercent) <= 5;
-
-			// Bỏ qua các mốc phần trăm là tiêu chí nhắc lại từ prompt (như 50%, 60%) nếu đã khớp một trong các chỉ số thật
-			if (!matchesProgress && !matchesQuizScore && pct !== 50 && pct !== 60) {
-				issues.push(
-					`Con số ${pct}% trong thông báo không khớp với dữ kiện thực tế của học viên (tiến độ: ${context.progressPercent}%).`,
-				);
-			}
+		for (const n of numbersIn(generatedContent)) {
+			if (!allowedNumbers.has(n) && !allowedNumbers.has(Math.round(n)))
+				issues.push(`Số ${n} không có trong dữ liệu của học viên.`);
 		}
-
-		return {
-			passed: issues.length === 0,
-			issues,
-		};
+		return { passed: issues.length === 0, issues: [...new Set(issues)] };
 	}
 }
+
+/** Mọi số trong văn bản (bỏ phân cách hàng nghìn, đổi phẩy thập phân thành chấm). */
+export const numbersIn = (text: string): number[] =>
+	[...text.matchAll(/\d+(?:[.,]\d+)?/g)].map((match) =>
+		Number(match[0].replace(',', '.')),
+	);
+
+/** Tập số được phép xuất hiện trong tin nhắn gửi học viên. */
+export const allowedNumbersFor = (
+	context: StudentLearningContext,
+	facts: unknown,
+): Set<number> => {
+	const values = [
+		context.progressPercent,
+		context.completedLessonsCount,
+		context.totalPublishedLessonsCount,
+		context.overdueLessonsCount,
+		context.submittedQuizzesCount,
+		context.totalPublishedQuizzesCount,
+		context.lateSubmissionsCount,
+		context.averageQuizScorePercent,
+		context.daysSinceLastActivity,
+	].filter((v): v is number => typeof v === 'number');
+	return new Set<number>([
+		...values,
+		...values.map((v) => Math.round(v)),
+		...numbersIn(JSON.stringify(facts)),
+	]);
+};
+
+/**
+ * Chương trình ASP chọn người nhận cho tab "Thông báo theo prompt". Ngưỡng tiến độ nhân 100 để
+ * clingo chỉ làm việc với số nguyên.
+ */
+export const PROMPT_TARGETING_RULES = `
+trigger(S,low_progress) :- progress(S,P), max_progress(M), P < M.
+trigger(S,overdue)      :- overdue(S,N), min_overdue(K), N >= K.
+trigger(S,inactive)     :- inactive(S,D), min_inactive(K), D >= K.
+trigger(S,at_risk)      :- at_risk(S), only_at_risk.
+matched(S)   :- trigger(S,_).
+push(S)      :- matched(S), not recent(S).
+held_back(S) :- matched(S), recent(S).
+#show trigger/2.
+#show push/1.
+#show held_back/1.
+`;

@@ -20,6 +20,7 @@ import { Submission } from '../exercise/entities/submission.entity';
 import { LESSON_MESSAGE } from './constants/lesson-message.constant';
 import { Lesson } from './entities/lesson.entity';
 import { LessonMaterial } from './entities/lesson-material.entity';
+import { LearningActivityService } from '../learning-activity/learning-activity.service';
 import { LessonProgress } from './entities/lesson-progress.entity';
 import { buildPageMeta, toSkip } from '../common/utils/pagination.util';
 import {
@@ -156,6 +157,7 @@ export class LessonService {
 		private readonly dataSource: DataSource,
 		private readonly notifications: NotificationService,
 		private readonly catalogContent: CatalogContentService,
+		private readonly activity: LearningActivityService,
 	) {}
 
 	// =========================================================================
@@ -523,6 +525,7 @@ export class LessonService {
 		const course = await this.courseAccess.findCourseOrFail(lesson.courseId);
 
 		await this.assertLessonViewable(lesson, course, actor);
+		if (actor.role === 'student') await this.recordLessonOpened(lesson, actor);
 
 		// Bài tạo từ Catalog: AI soạn nội dung ở lần mở đầu tiên rồi lưu lại (mất 10–40 giây).
 		const ready = await this.catalogContent.ensureLessonContent(lesson);
@@ -553,6 +556,7 @@ export class LessonService {
 		let saved = await this.lessonProgress.findOne({
 			where: { enrollmentId: enrollment.id, lessonId: lesson.id },
 		});
+		const createdLearningEventIds: string[] = [];
 		if (saved?.status !== 'completed') {
 			await this.lessonProgress.upsert(
 				{
@@ -573,6 +577,15 @@ export class LessonService {
 			saved = await this.lessonProgress.findOne({
 				where: { enrollmentId: enrollment.id, lessonId: lesson.id },
 			});
+			const eventId = await this.activity.record({
+				userId: actor.id,
+				eventType: 'lesson_completed',
+				courseId: lesson.courseId,
+				lessonId: lesson.id,
+				enrollmentId: enrollment.id,
+				durationSeconds: timeSpentSeconds,
+			});
+			if (eventId) createdLearningEventIds.push(eventId);
 		}
 		const progress = await this.refreshEnrollmentProgress(enrollment);
 
@@ -582,8 +595,36 @@ export class LessonService {
 			state: 'completed',
 			completedAt: saved?.completedAt ?? now,
 			progressPercent: progress,
-			createdLearningEventIds: [],
+			createdLearningEventIds,
 		};
+	}
+
+	/**
+	 * Học viên đã ghi danh mở bài ⇒ ghi `lesson_started` (lần đầu) hoặc `lesson_resumed`. Đây là hoạt
+	 * động học tập mà cảnh báo sớm dùng để tính số ngày vắng/số ngày có học.
+	 */
+	private async recordLessonOpened(
+		lesson: Lesson,
+		actor: AuthUser,
+	): Promise<void> {
+		const enrollment = await this.enrollments.findOne({
+			where: {
+				userId: actor.id,
+				courseId: lesson.courseId,
+				status: In(ACTIVE_ENROLLMENT_STATUS),
+			},
+		});
+		if (!enrollment) return;
+		const progress = await this.lessonProgress.findOne({
+			where: { enrollmentId: enrollment.id, lessonId: lesson.id },
+		});
+		await this.activity.record({
+			userId: actor.id,
+			eventType: progress ? 'lesson_resumed' : 'lesson_started',
+			courseId: lesson.courseId,
+			lessonId: lesson.id,
+			enrollmentId: enrollment.id,
+		});
 	}
 
 	async uncompleteLesson(

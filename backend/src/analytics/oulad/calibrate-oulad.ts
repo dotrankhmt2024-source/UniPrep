@@ -266,7 +266,8 @@ const runAsp = async (
 			SIGNAL_RULES,
 			featureFacts(batch),
 		].join('\n');
-		const answer = await solve(program);
+		// Script offline, batch lớn: không giới hạn thời gian.
+		const answer = await solve(program, [], { timeoutMs: 0 });
 		parseSignals(answer.atoms, batch.length).forEach((result) => {
 			signals.push(result.signals);
 			exceptions += result.exceptions.length;

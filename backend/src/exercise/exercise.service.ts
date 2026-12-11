@@ -31,6 +31,7 @@ import { NotificationService } from '../notification/notification.service';
 import { Quiz } from './entities/quiz.entity';
 import { QuizQuestion } from './entities/quiz-question.entity';
 import { QuizOption } from './entities/quiz-option.entity';
+import { LearningActivityService } from '../learning-activity/learning-activity.service';
 import { Submission } from './entities/submission.entity';
 import { SubmissionAnswer } from './entities/submission-answer.entity';
 import { SubmissionFile } from './entities/submission-file.entity';
@@ -104,6 +105,7 @@ export class ExerciseService {
 		private readonly dataSource: DataSource,
 		private readonly notifications: NotificationService,
 		private readonly catalogContent: CatalogContentService,
+		private readonly activity: LearningActivityService,
 	) {}
 
 	async findQuizzes(actor: AuthUser, query: QuizListQueryDto) {
@@ -427,6 +429,17 @@ export class ExerciseService {
 				),
 			}),
 		);
+		await this.activity.record({
+			userId: actor.id,
+			eventType: 'quiz_started',
+			courseId: quiz.courseId,
+			quizId,
+			enrollmentId: enrollment.id,
+			metadata: {
+				submissionId: submission.id,
+				attemptNo: submission.attemptNo,
+			},
+		});
 		return this.toAttempt(submission, quiz, actor);
 	}
 
@@ -559,6 +572,15 @@ export class ExerciseService {
 			locked.durationSeconds = elapsed;
 			locked.isLate = late;
 			await manager.getRepository(Submission).save(locked);
+		});
+		await this.activity.record({
+			userId: actor.id,
+			eventType: 'quiz_submitted',
+			courseId: quiz.courseId,
+			quizId: quiz.id,
+			enrollmentId: submission.enrollmentId ?? null,
+			durationSeconds: elapsed,
+			metadata: { submissionId: submission.id, status: statusAfter, late },
 		});
 
 		return {

@@ -42,6 +42,7 @@ describe('LessonService progress', () => {
 		save: jest.Mock;
 	};
 	let lessonsRepository: { findOne: jest.Mock; count: jest.Mock };
+	let activity: { record: jest.Mock };
 
 	beforeEach(() => {
 		enrollment.status = 'active';
@@ -84,6 +85,7 @@ describe('LessonService progress', () => {
 			count: jest.fn().mockResolvedValue(2),
 		};
 
+		activity = { record: jest.fn().mockResolvedValue('event-id') };
 		service = new LessonService(
 			{} as never,
 			lessonsRepository as never,
@@ -102,7 +104,34 @@ describe('LessonService progress', () => {
 			{} as never,
 			{} as never,
 			{} as never,
+			activity as never,
 		);
+	});
+
+	it('records one lesson_completed learning event per first completion', async () => {
+		const first = await service.completeLesson('lesson-id', 30, actor);
+		const second = await service.completeLesson('lesson-id', 30, actor);
+
+		expect(activity.record).toHaveBeenCalledTimes(1);
+		expect(activity.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				userId: actor.id,
+				eventType: 'lesson_completed',
+				courseId: enrollment.courseId,
+				enrollmentId: enrollment.id,
+				durationSeconds: 30,
+			}),
+		);
+		expect(first.createdLearningEventIds).toEqual(['event-id']);
+		expect(second.createdLearningEventIds).toEqual([]);
+	});
+
+	it('still completes the lesson when the learning event cannot be written', async () => {
+		activity.record.mockResolvedValue(null);
+		const result = await service.completeLesson('lesson-id', 30, actor);
+
+		expect(result.state).toBe('completed');
+		expect(result.createdLearningEventIds).toEqual([]);
 	});
 
 	it('keeps repeated completion idempotent and calculates 50 percent', async () => {

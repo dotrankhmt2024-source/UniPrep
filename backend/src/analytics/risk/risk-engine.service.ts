@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import calibrationJson from './risk-calibration.json';
 import { solve } from './clingo.runner';
 import {
+	RISK_SIGNALS,
 	SIGNAL_TEXT,
 	type RiskFeatures,
 	type RiskSignal,
@@ -18,6 +19,9 @@ import {
 import type { InterventionType, RiskLevel } from '../../common/types';
 
 export const CALIBRATION = calibrationJson as unknown as RiskCalibration;
+
+/** Sau khi chọn top-K, mỗi học viên chọn hành động độc lập nên clingo giải tức thì; đây chỉ là chốt an toàn. */
+const PLAN_TIMEOUT_MS = 3_000;
 
 export interface RiskReason {
 	signal: RiskSignal;
@@ -57,6 +61,8 @@ const EXCEPTION_TEXT: Record<string, (f: RiskFeatures) => string> = {
  */
 @Injectable()
 export class RiskEngineService {
+	private readonly logger = new Logger(RiskEngineService.name);
+
 	get calibration(): RiskCalibration {
 		return CALIBRATION;
 	}
@@ -102,35 +108,74 @@ export class RiskEngineService {
 	}
 
 	/**
-	 * Chọn hành động can thiệp tối ưu cho các học viên có nguy cơ (mức trung bình/cao) trong giới hạn
-	 * `capacity` lượt — bài toán tối ưu có ràng buộc giải bằng clingo (`PLANNING_RULES`).
+	 * Chọn học viên được can thiệp trong giới hạn `capacity` lượt và hành động phù hợp nhất cho từng
+	 * người.
+	 *
+	 * 1. **Ai được chọn** (TS): trong số học viên mức trung bình/cao, chưa được can thiệp trong 7 ngày và
+	 *    có tín hiệu, lấy `capacity` người điểm rủi ro cao nhất — đúng nghiệm tối ưu của mục tiêu "xử lý
+	 *    được nhiều điểm rủi ro nhất" (tổng điểm với ràng buộc đếm). Trùng điểm thì ưu tiên mức cao rồi
+	 *    nhiều tín hiệu hơn.
+	 * 2. **Hành động nào** (clingo, `PLANNING_RULES`): khớp nhiều tín hiệu nhất, chỉ giao mentor cho mức
+	 *    cao có ≥ 3 tín hiệu.
+	 *
+	 * Lỗi lập kế hoạch không làm hỏng dashboard: ghi log và trả kế hoạch rỗng.
 	 */
 	async plan(
 		learners: PlanInput[],
 		capacity: number,
 	): Promise<Map<string, InterventionType>> {
-		const atRisk = learners.filter((item) => item.level !== 'low');
-		if (!atRisk.length) return new Map();
-		const facts: string[] = [`capacity(${Math.max(0, Math.floor(capacity))}).`];
-		atRisk.forEach((item, index) => {
+		const known = new Set<string>(RISK_SIGNALS);
+		const selected = learners
+			.map((item) => ({
+				...item,
+				signals: item.signals.filter((signal) => known.has(signal)),
+				weight: Math.round(item.score * 100),
+			}))
+			.filter(
+				(item) =>
+					item.level !== 'low' &&
+					!item.recentlyIntervened &&
+					item.signals.length > 0,
+			)
+			.sort(
+				(a, b) =>
+					b.weight - a.weight ||
+					Number(b.level === 'high') - Number(a.level === 'high') ||
+					b.signals.length - a.signals.length,
+			)
+			.slice(0, Math.max(0, Math.floor(capacity)));
+		if (!selected.length) return new Map();
+
+		const facts: string[] = [];
+		selected.forEach((item, index) => {
 			facts.push(
-				`risk(s${index},${Math.round(item.score * 100)},${item.level === 'high' ? 2 : 1}).`,
+				`risk(s${index},${item.weight},${item.level === 'high' ? 2 : 1}).`,
 			);
 			item.signals.forEach((signal) =>
 				facts.push(`signal(s${index},${signal}).`),
 			);
-			if (item.recentlyIntervened)
-				facts.push(`recent_intervention(s${index}).`);
 		});
-		const answer = await solve([PLANNING_RULES, facts.join('\n')].join('\n'), [
-			'--opt-mode=opt',
-		]);
 		const plan = new Map<string, InterventionType>();
-		for (const value of answer.atoms) {
-			const match = value.match(/^plan\((\w+),(\w+)\)$/);
-			const index = match ? atomIndex(match[1]) : null;
-			if (match && index !== null && atRisk[index])
-				plan.set(atRisk[index].key, match[2] as InterventionType);
+		try {
+			const answer = await solve(
+				[PLANNING_RULES, facts.join('\n')].join('\n'),
+				['--opt-mode=opt'],
+				{ timeoutMs: PLAN_TIMEOUT_MS },
+			);
+			if (answer.timedOut)
+				this.logger.warn(
+					`Lập kế hoạch can thiệp hết ${PLAN_TIMEOUT_MS} ms, dùng nghiệm tốt nhất tìm được`,
+				);
+			for (const value of answer.atoms) {
+				const match = value.match(/^plan\((\w+),(\w+)\)$/);
+				const index = match ? atomIndex(match[1]) : null;
+				if (match && index !== null && selected[index])
+					plan.set(selected[index].key, match[2] as InterventionType);
+			}
+		} catch (error) {
+			this.logger.error(
+				`Lập kế hoạch can thiệp lỗi: ${error instanceof Error ? error.message : String(error)}`,
+			);
 		}
 		return plan;
 	}

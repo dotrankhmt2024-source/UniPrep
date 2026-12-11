@@ -155,6 +155,8 @@ export interface StudentInterventionItemResult {
 	groundingIssues?: string[];
 	generatedTitle?: string;
 	generatedContent?: string;
+	/** Nguồn soạn tin: `llm` (DeepSeek), `ai_service` (service ngoài) hoặc `template` (mẫu soạn sẵn). */
+	draftSource?: 'llm' | 'ai_service' | 'template';
 	interventionId?: string;
 	notificationId?: string;
 	contextSummary: {

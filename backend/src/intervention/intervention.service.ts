@@ -4,12 +4,15 @@ import {
 	NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { In, IsNull, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { Intervention } from './entities/intervention.entity';
 import { Course } from '../course/entities/course.entity';
 import { CourseInstructor } from '../course/entities/course-instructor.entity';
 import { McpContextCollectorService } from './mcp-context-collector.service';
-import { AspEvaluatorService } from './asp-evaluator.service';
+import {
+	allowedNumbersFor,
+	AspEvaluatorService,
+} from './asp-evaluator.service';
 import { AiGatewayService } from '../ai-gateway/ai-gateway.service';
 import { NotificationService } from '../notification/notification.service';
 import type {
@@ -18,6 +21,9 @@ import type {
 	StudentInterventionItemResult,
 } from './dto/run-prompt-intervention.dto';
 import type { AuthUser } from '../auth/types/authenticated-user.type';
+
+/** Không gửi lại cho học viên vừa được can thiệp trong ngần này ngày (cùng quy tắc với cảnh báo sớm). */
+const RECENT_INTERVENTION_DAYS = 7;
 
 @Injectable()
 export class InterventionService {
@@ -117,12 +123,47 @@ export class InterventionService {
 		let skippedCount = 0;
 		let blockedCount = 0;
 
-		// 5. Duyệt qua từng học viên: ASP đánh giá $\rightarrow$ AI soạn thảo $\rightarrow$ Grounding Check $\rightarrow$ Gửi thông báo
+		// 5. ASP (clingo) quyết định người nhận cho cả nhóm trong một lần giải.
+		const recent = await this.interventionRepo.find({
+			select: { userId: true },
+			where: {
+				courseId: dto.courseId,
+				userId: In(studentContexts.map((context) => context.userId)),
+				status: Not('cancelled'),
+				createdAt: MoreThanOrEqual(
+					new Date(Date.now() - RECENT_INTERVENTION_DAYS * 86_400_000),
+				),
+			},
+		});
+		const evaluations = await this.aspEvaluator.evaluateStudents(
+			studentContexts,
+			promptIntent.targetCriteria,
+			new Set(recent.map((item) => item.userId)),
+		);
+		// 6. LLM soạn song song cho những người ASP chọn.
+		const drafts = new Map(
+			await Promise.all(
+				studentContexts
+					.filter((context) => evaluations.get(context.userId)?.shouldPush)
+					.map(
+						async (context) =>
+							[
+								context.userId,
+								await this.aiGateway.draftInterventionMessage(
+									dto.prompt,
+									context,
+								),
+							] as const,
+					),
+			),
+		);
+
+		// 7. Từng học viên: kiểm chứng số liệu → gửi thông báo.
 		for (const context of studentContexts) {
-			const evaluation = this.aspEvaluator.evaluateStudent(
-				context,
-				promptIntent.targetCriteria,
-			);
+			const evaluation = evaluations.get(context.userId) ?? {
+				shouldPush: false,
+				reason: 'Không có kết quả đánh giá',
+			};
 
 			const contextSummary = {
 				progressPercent: context.progressPercent,
@@ -148,15 +189,12 @@ export class InterventionService {
 			}
 
 			// Gọi AI Gateway để soạn thông báo cá nhân hóa
-			const draftedMessage = await this.aiGateway.draftInterventionMessage(
-				dto.prompt,
-				context,
-			);
-
-			// Kiểm tra Grounding (chống ảo giác số liệu)
+			const draftedMessage = drafts.get(context.userId)!;
+			// Kiểm chứng số liệu (chống ảo giác): mọi con số phải có trong dữ kiện của học viên.
 			const grounding = this.aspEvaluator.checkGrounding(
-				draftedMessage.content,
+				`${draftedMessage.title} ${draftedMessage.content}`,
 				context,
+				allowedNumbersFor(context, draftedMessage.facts),
 			);
 
 			if (!grounding.passed) {
@@ -171,6 +209,7 @@ export class InterventionService {
 					groundingIssues: grounding.issues,
 					generatedTitle: draftedMessage.title,
 					generatedContent: draftedMessage.content,
+					draftSource: draftedMessage.source,
 					contextSummary,
 				});
 				continue;
@@ -188,6 +227,7 @@ export class InterventionService {
 					groundingCheckPassed: true,
 					generatedTitle: draftedMessage.title,
 					generatedContent: draftedMessage.content,
+					draftSource: draftedMessage.source,
 					contextSummary,
 				});
 				continue;
@@ -237,6 +277,7 @@ export class InterventionService {
 				groundingCheckPassed: true,
 				generatedTitle: draftedMessage.title,
 				generatedContent: draftedMessage.content,
+				draftSource: draftedMessage.source,
 				interventionId: savedIntervention.id,
 				notificationId: notification.id,
 				contextSummary,

@@ -8,11 +8,15 @@ import type { RiskFeatures, RiskSignal, RiskThresholds } from './risk-features';
  * (ví dụ vắng lâu *nhưng* vừa nộp bài đúng hạn). Luật cụ thể hơn chặn luật chung hơn (vắng lâu thì
  * không tính thêm "ít tham gia"/"giảm nhịp" để một nguyên nhân không bị đếm ba lần).
  *
- * Phần 2 — **lập kế hoạch can thiệp** (chỉ dùng khi chạy thật): chọn tối đa một hành động cho mỗi
- * học viên có nguy cơ, dưới các ràng buộc (sức xử lý của giảng viên, không nhắc lại học viên vừa
- * được can thiệp, chỉ giao mentor khi có nhiều tín hiệu), tối ưu theo thứ tự ưu tiên: (1) xử lý được
- * nhiều điểm rủi ro nhất, (2) hành động khớp nhiều tín hiệu nhất. Đây là bài toán tổ hợp mà if-else
- * không giải được một cách tổng quát.
+ * Phần 2 — **lập kế hoạch can thiệp** (chỉ dùng khi chạy thật): với các học viên đã được chọn trong
+ * giới hạn sức xử lý (top-K điểm rủi ro, chọn ở `RiskEngineService.plan`), chọn hành động phù hợp nhất
+ * cho từng người dưới các ràng buộc (chỉ giao mentor cho mức cao có ≥ 3 tín hiệu), ưu tiên hành động
+ * khớp nhiều tín hiệu nhất.
+ *
+ * Vì sao không để ASP tự chọn ai trong giới hạn sức xử lý: mục tiêu "xử lý được nhiều điểm rủi ro
+ * nhất" với ràng buộc đếm có nghiệm tối ưu chính là top-K, nhưng clingo phải *chứng minh* tối ưu bằng
+ * cách loại trừ các tổ hợp — khi nhiều học viên trùng điểm, thời gian tăng theo hàm mũ (đo được 28 s
+ * với 23 học viên, sức xử lý 10). Chọn top-K trước cho cùng kết quả ở mục tiêu chính và giải tức thì.
  *
  * Giữ ở dạng chuỗi TS (thay vì tệp `.lp`) để đi cùng bản build `dist/` và container mà không cần cấu
  * hình copy asset.
@@ -49,8 +53,8 @@ signal(S,score_drop)  :- score_trend(S,X), X <= -t_score_drop.
 
 export const PLANNING_RULES = `
 % ---------- Lập kế hoạch can thiệp ----------
-% risk(S,W,L): học viên cần theo dõi, W = điểm rủi ro x100, L = 1 (trung bình) | 2 (cao).
-% recent_intervention(S). capacity(C).
+% risk(S,W,L): học viên đã được chọn trong sức xử lý (top-K, chưa can thiệp trong 7 ngày),
+% W = điểm rủi ro x100, L = 1 (trung bình) | 2 (cao).
 
 suits(never_active,in_app_message). suits(inactive,in_app_message).
 suits(low_engagement,in_app_message). suits(declining,in_app_message).
@@ -58,14 +62,13 @@ suits(missed_work,recommended_lesson). suits(late_work,recommended_lesson).
 suits(low_score,recommended_lesson). suits(score_drop,recommended_lesson).
 suits(R,mentor_assignment) :- signal(_,R).
 
-candidate(S,A) :- risk(S,_,_), signal(S,R), suits(R,A), not recent_intervention(S).
+candidate(S,A) :- risk(S,_,_), signal(S,R), suits(R,A).
 { plan(S,A) : candidate(S,A) } 1 :- risk(S,_,_).
 planned(S) :- plan(S,_).
 
 nsignals(S,K) :- risk(S,_,_), K = #count { R : signal(S,R) }.
 :- plan(S,mentor_assignment), not risk(S,_,2).
 :- plan(S,mentor_assignment), nsignals(S,K), K < 3.
-:- capacity(C), #count { S : planned(S) } > C.
 
 match(S,A,M) :- candidate(S,A), M = #count { R : signal(S,R), suits(R,A) }.
 :~ risk(S,W,_), not planned(S). [W@2,S]

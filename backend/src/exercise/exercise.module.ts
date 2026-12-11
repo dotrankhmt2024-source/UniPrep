@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CatalogLearningModule } from '../catalog-learning/catalog-learning.module';
 import { CourseModule } from '../course/course.module';
+import { LearningActivityModule } from '../learning-activity/learning-activity.module';
 import { NotificationModule } from '../notification/notification.module';
 import { Enrollment } from '../course/entities/enrollment.entity';
 import { Course } from '../course/entities/course.entity';
@@ -19,6 +20,7 @@ import { ExerciseService } from './exercise.service';
 		CourseModule,
 		NotificationModule,
 		CatalogLearningModule,
+		LearningActivityModule,
 		TypeOrmModule.forFeature([
 			Course,
 			Enrollment,

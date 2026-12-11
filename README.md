@@ -8,11 +8,25 @@ and explainable interventions for teachers. The LMS itself (courses, lessons, ma
 progress tracking) is the source of the behavioural data that feeds analytics. Lesson content is
 text, slides and video — the platform is not tied to any particular subject.
 
-> **Status: foundation (E0) and authentication (E1) done, business modules not started.** The database
-> schema is defined by entities + migrations (25 core tables plus `password_reset_tokens`), a
-> reproducible seed fills it with demo data, authentication/RBAC protects every route, and CI lints,
-> builds and verifies migrations. Course/lesson APIs, the queue and the AI service are **not
-> implemented yet** — see [Roadmap](#roadmap).
+> **Status: feature-complete for the course project (2026-12).** The LMS (accounts/RBAC, catalogue,
+> enrolment, lessons and materials, quizzes with file submissions, notifications), the AI teaching
+> assistant, the university course-outline catalogue and the analytics/early-warning loop (risk
+> prediction → ASP-planned interventions → outcome tracking) all run against the real API. What is
+> still missing is listed under [Roadmap](#roadmap) and [Known limitations](#known-limitations).
+
+### Feature overview
+
+| Area | What exists |
+|---|---|
+| Learner | Course catalogue + university course outlines, enrolment, "My courses", lesson viewer (text/slides/video/PDF), quizzes (3 question types + file upload) with attempt history and feedback, AI-generated personal quizzes, notifications, profile |
+| AI teaching assistant (`/tutor`) | DeepSeek (OpenAI-compatible) agent with tools over the course content, sessions + step trajectory stored in the DB, refuses off-topic questions |
+| Teacher | Course list/editor (metadata, prerequisites, instructors, cohorts), chapter/lesson editor with TipTap and uploads, AI-drafted lesson content, quiz manager, grading/feedback |
+| Analytics & early warning (`/teacher/courses/:id/analytics`) | Dashboard filtered per class, risk prediction with rules written in **ASP (clingo)** and thresholds calibrated on the public **OULAD** dataset, per-learner reasons and exceptions, transparency drawer, top-K selection under a teacher-capacity limit, ASP-chosen action per learner |
+| Interventions | AI-drafted message (DeepSeek, template fallback), send → learner notification, re-run prediction, outcome evaluation ("improved"/…), prompt-driven bulk notifications whose recipients are selected by clingo (`PROMPT_TARGETING_RULES`, 7-day exception) and whose numbers are verified before sending |
+| Admin | User management (filters, role and status changes) |
+
+Method and evaluation of the risk model: [`docs/03-architecture/risk-asp-oulad.md`](docs/03-architecture/risk-asp-oulad.md)
+and [`risk-evaluation-oulad.md`](docs/03-architecture/risk-evaluation-oulad.md) (generated, do not edit).
 
 ---
 
@@ -28,8 +42,10 @@ text, slides and video — the platform is not tied to any particular subject.
 - [Frontend conventions](#frontend-conventions)
 - [Routes](#routes)
 - [Scripts](#scripts)
+- [Tests](#tests)
 - [CI/CD and deployment](#cicd-and-deployment)
 - [Roadmap](#roadmap)
+- [Known limitations](#known-limitations)
 
 ---
 
@@ -48,10 +64,14 @@ text, slides and video — the platform is not tied to any particular subject.
 | Auth | Passport (`local` + `jwt`) + `@nestjs/jwt` | Access token 15 min, refresh token 7 days with rotation/revocation; `JwtAuthGuard` + `RolesGuard` registered globally |
 | Password hashing | `bcryptjs` (cost 10) | Pure JS (no native build); used by the seed and by the auth module |
 | Git hooks | husky + lint-staged (root `package.json`) | Lint/format only the staged files before each commit |
+| Charts | Recharts | Analytics dashboard |
+| Rule engine | `clingo-wasm` | ASP programs for risk rules, intervention planning and prompt targeting; every call has a time limit |
+| LLM | DeepSeek (OpenAI-compatible API) | AI tutor, lesson/quiz generation, intervention drafts; optional, features degrade to "not configured" or templates without `DEEPSEEK_API_KEY` |
+| Tests | Jest (backend unit + e2e), Playwright (`e2e/`) | See [Tests](#tests) |
 | CI/CD | GitHub Actions | CI on push/PR, deploy through a self-hosted Windows runner |
 
-Planned but not present yet: Redis + BullMQ (AI job queue) and an independent FastAPI (Python)
-inference service.
+Not present: Redis + BullMQ (jobs run in-process) and a separate FastAPI inference service
+(`AI_SERVICE_URL` is only used when set; otherwise the backend calls DeepSeek directly).
 
 ---
 
@@ -78,9 +98,16 @@ UniPrep/
 │   │   ├── config/          Swagger config shared by `main.ts` and the OpenAPI export script
 │   │   ├── database/        data-source.ts (TypeORM CLI) + migrations/ + seeds/
 │   │   ├── health/          GET /api/health (pings the database)
-│   │   ├── <domain>/entities/  one folder per future module (course, lesson, exercise,
-│   │   │                       discussion, learning-activity, analytics, ai-gateway,
-│   │   │                       intervention, notification, admin)
+│   │   ├── exercise/        quizzes, questions, attempts, grading, submission files
+│   │   ├── learning-activity/  writes `learning_events` (lesson started/completed, quiz started/submitted)
+│   │   ├── analytics/       dashboard, risk features/rules/engine (clingo), OULAD feature + calibration scripts
+│   │   ├── intervention/    intervention drafts/sending/outcomes, prompt-driven notifications (ASP targeting)
+│   │   ├── notification/    in-app notifications + deadline-reminder scheduler
+│   │   ├── ai-gateway/      LLM drafting (DeepSeek, optional external AI service, template fallback)
+│   │   ├── tutor/           AI teaching assistant (DeepSeek agent, tools, sessions)
+│   │   ├── catalog/         read-only client for the university course-outline DB + skill graph
+│   │   ├── catalog-learning/ open a catalogue course, AI-generated content and personal quizzes
+│   │   ├── discussion/, admin/  entities only
 │   │   ├── app.module.ts    config + TypeORM wiring, global guards, feature module imports
 │   │   └── main.ts          global prefix, CORS, pipes, Swagger bootstrap
 │   └── .env.example         copy to .env and fill in
@@ -100,6 +127,9 @@ UniPrep/
 │   │   └── utils/           lazy(), token storage helpers, `sanitizeHtml()` (DOMPurify)
 │   ├── design/              static HTML mockups — reference only, never a component source
 │   └── .env.example         copy to .env
+├── e2e/                     Playwright end-to-end suite (own package, own `uniprep_e2e` DB)
+├── docs/                    requirements, API/DB specs, architecture (risk model), plan
+├── testing_guild.md         manual testing guide for testers
 ├── deploy/                  Windows deploy scripts (stop → pull → build → start)
 └── .github/                 workflows (ci.yml, deploy.yml), issue/PR templates, labels.yml
 ```
@@ -134,7 +164,7 @@ npm ci          # installs husky + lint-staged and registers the pre-commit hook
 cd backend
 cp .env.example .env      # Windows: copy .env.example .env
 npm ci
-npm run migration:run     # creates the 25 core tables + password_reset_tokens (and drops legacy `students`)
+npm run migration:run     # baseline schema + every later migration
 npm run seed              # demo accounts, 2 courses, 28 lessons, quizzes, 30 learners + activity
 npm run dev               # nest start --watch
 ```
@@ -145,6 +175,14 @@ in every environment, so a fresh clone must run `npm run migration:run` at least
 
 Other scripts: `npm run build`, `npm run prod` (runs `dist/main.js`), `npm run lint`
 (ESLint with `--fix`), `npm run lint:ci` (same without `--fix`, exactly what CI runs).
+
+Optional `.env` blocks (everything else works without them):
+
+- `DEEPSEEK_*` — AI tutor, AI-generated content and intervention drafts. Empty key ⇒ the tutor page
+  says it is not configured and drafts fall back to templates.
+- `CATALOG_DB_*` — read-only connection to the university course-outline database. Empty host ⇒
+  `/api/catalog/*` answers `503`. Ask the team for the credentials.
+- `NOTIFICATION_*` — deadline-reminder scheduler (always off when `NODE_ENV=test`).
 
 ### 3. Frontend
 
@@ -171,6 +209,8 @@ The session (access + refresh token + profile) is kept in `localStorage` under `
 restored on reload; an expired access token is refreshed in the background without kicking you out
 of the page. `POST /api/auth/forgot-password` prints the one-time reset link to the backend log
 (there is no mail module yet).
+
+A step-by-step manual test guide lives in [`testing_guild.md`](testing_guild.md).
 
 Other scripts: `npm run build` (`tsc -b && vite build`), `npm run lint`, `npm run preview`.
 
@@ -225,7 +265,7 @@ risk model can use. It is **idempotent**: every id is derived from a natural key
 | Content | 7 sections, 28 lessons, 33 materials, 2 quizzes (10 questions / 40 options) |
 | Classes & assignments (E3) | 4 cohorts (each course has `L01`/`L02`; `MATH101` L01 has 16 members including the demo student) and 4 `course_instructors` rows: one `owner` per course plus the other teacher as `co_instructor` **scoped to `L01`** — the fixture a per-class data scope (E8) needs |
 | Learning | 46 enrollments (each with a `cohort_id`), 324 lesson-progress rows, ~1 170 learning events over 8 weeks, 15 graded submissions |
-| Analytics/AI | 1 rule-based `model_version` (v0) and 1 global `alert_settings` row |
+| Analytics/AI | 1 rule-based `model_version` and 1 global `alert_settings` row |
 
 - Demo password comes from `SEED_DEMO_PASSWORD` in `backend/.env` (never hard-coded); the demo
   accounts are `admin@uniprep.test`, `giangvien1@uniprep.test`, `giangvien2@uniprep.test`,
@@ -234,8 +274,10 @@ risk model can use. It is **idempotent**: every id is derived from a natural key
   `.env`) produces the same dataset. Timestamps are anchored to *now* on purpose so the dashboard
   always has recent activity.
 - The script refuses to run when `NODE_ENV=production`.
-- `risk_predictions` are **not** seeded by hand — they must come out of the prediction pipeline
-  (E9) or the demo would prove nothing.
+- `risk_predictions` are **not** seeded by hand — they come out of the prediction pipeline
+  ("Chạy lại dự đoán" on the analytics page, `POST /api/analytics/courses/:courseId/risks/run`).
+- Seeded lessons have no due date, so the "missed work" signal stays off until a teacher sets
+  `due_at` on some lessons.
 
 ---
 
@@ -317,11 +359,20 @@ Shared pagination lives in `backend/src/common/dto/pagination-query.dto.ts` +
 **Full-text search index (`idx_courses_search_tsv`) exists but is unused by the API** — the catalog
 uses `LOWER(...) LIKE`, i.e. no index-friendly full-text search yet. It is listed as a known limitation.
 
-**Current endpoints:** **38 paths in total** (`npm run openapi:export` prints the exact count):
-`GET /api`, `GET /api/health`, the 8 `/api/auth/*` routes, the 6 `/api/users*` routes, and the
-course/category/cohort/lesson/material/enrolment routes in the E3 table. The reference `student` CRUD
-module was removed together with its legacy `students` table — the real schema uses `users` +
-`enrollments`.
+**Later modules** (full contract in Swagger at `/docs`):
+
+| Prefix | Module | Main routes |
+|---|---|---|
+| `/api/enrollments`, `/api/courses/...` | course / lesson | my courses, cancel/re-enrol, lesson progress |
+| `/api/quizzes`, `/api/submissions`, `/api/submission-files` | exercise | quiz CRUD + publish, questions, attempts, submissions with files, review and teacher feedback |
+| `/api/analytics` | analytics | `courses/:courseId/dashboard`, `…/risks` (filter by `cohortId`), `…/risks/run`, `…/students/:userId`, `risk-model` |
+| `/api/interventions` | intervention | `courses/:courseId/interventions[/draft]`, `run-prompt` |
+| `/api/notifications` | notification | list, `:id/read`, `read-all`, `broadcast` |
+| `/api/tutor` | tutor | `status`, `sessions`, `messages` |
+| `/api/catalog`, `/api/catalog/learning` | catalog, catalog-learning | course outlines, versions, skill graph, open a catalogue course, personal quizzes |
+
+The reference `student` CRUD module was removed together with its legacy `students` table — the
+real schema uses `users` + `enrollments`.
 
 **OpenAPI export:** `npm run openapi:export` (in `backend/`) writes `backend/openapi.json` from the
 running application and the same `DocumentBuilder` configuration that serves Swagger UI. It needs
@@ -364,11 +415,16 @@ the pre-commit hook runs `eslint --fix` + `prettier --write` on staged files.
 | Path | Page | Access | Data source |
 |---|---|---|---|
 | `/login`, `/register`, `/forgot-password`, `/reset-password` | Auth pages (`layouts/auth`, single column) | Public | `apis/auth` |
-| `/` | Course catalog (search, category/level/status filters, sorting, server pagination) | Any signed-in role | `apis/course` + `apis/category` |
+| `/` | Course catalog (search, category/level/status filters, sorting, server pagination) + university course outlines | Any signed-in role | `apis/course` + `apis/category` + `apis/catalog-learning` |
+| `/my-courses` | Enrolled courses with progress | `student` | `apis/enrollment` |
 | `/courses/:courseId` | Course detail: syllabus (chapters → lessons), prerequisites, eligibility and the real register button | Any signed-in role | `apis/course` + `apis/lesson` + `apis/enrollment` |
 | `/courses/:courseId/learn[/:lessonId]` | Lesson viewer: chapter outline, sanitized TipTap body, materials (video/PDF/links), previous/next | Any signed-in role (a student must be enrolled and the lesson published) | `apis/lesson` + `apis/material` |
+| `/courses/:courseId/quizzes`, `/quizzes/:quizId` | Course quizzes, personal AI quizzes, taking a quiz, attempt history, results | Any signed-in role | `apis/assessment` + `apis/catalog-learning` |
+| `/tutor` | AI teaching assistant | Any signed-in role | `apis/tutor` |
 | `/teacher/courses` | Teacher's course list: create, publish/unpublish, delete | `teacher`, `admin` | `apis/course` + `apis/category` |
-| `/teacher/courses/:courseId` | Course editor — tabs for metadata, prerequisites, instructors, cohorts, and the content editor (chapters/lessons, TipTap body, material upload) | `teacher`, `admin` | `apis/course` + `apis/lesson` + `apis/material` |
+| `/teacher/courses/:courseId` | Course editor — tabs for metadata, prerequisites, instructors, cohorts, content editor (chapters/lessons, TipTap body, material upload) and prompt-driven notifications | `teacher`, `admin` | `apis/course` + `apis/lesson` + `apis/material` + `apis/intervention` |
+| `/teacher/courses/:courseId/quizzes` | Quiz manager and grading | `teacher`, `admin` | `apis/assessment` |
+| `/teacher/courses/:courseId/analytics` | Analytics dashboard, early warning, interventions | `teacher`, `admin` | `apis/analytics` + `apis/intervention` |
 | `/profile` | My profile (view, edit, change password) | Any signed-in role | `apis/user` |
 | `/admin/users` | User management (`ITable` + filters + pagination) | `admin` only (route guard **and** backend `RolesGuard`) | `apis/user` |
 | `*` | Not found | Any signed-in role | — |
@@ -389,7 +445,19 @@ Root `package.json` (convenience wrappers; backend and frontend stay independent
 | `npm run build` | `nest build` in backend, then `tsc -b && vite build` in frontend |
 
 Backend-only scripts of note: `lint:ci`, `typeorm`, `migration:generate/run/revert/show`,
-`schema:log`, `seed`, `openapi:export`.
+`schema:log`, `seed`, `openapi:export`, `test`, `test:e2e`, and the OULAD pipeline:
+`oulad:features` (build features from the raw OULAD CSVs) → `oulad:calibrate` (fit thresholds/weights,
+write `src/analytics/risk/risk-calibration.json` and the evaluation report).
+
+---
+
+## Tests
+
+| Suite | Command | Notes |
+|---|---|---|
+| Backend unit | `cd backend && npm test` | Jest; the ASP specs spawn real clingo |
+| Backend e2e | `cd backend && npm run test:e2e` | `backend/test/*.e2e-spec.ts` (enrolment, assessment, submission files) |
+| Browser e2e | `cd e2e && npm ci && npm test` | Playwright, 5 scenario files (account/catalogue, learning, authoring, early warning, intervention loop). Runs against a separate database (`E2E_DB_NAME`, default `uniprep_e2e`; the name must end in `_e2e` because the suite truncates it). Start the backend pointed at that DB and the frontend yourself first. Tests tagged `@llm` call DeepSeek and only run with `npm run test:llm` |
 
 ---
 
@@ -442,7 +510,7 @@ ensures the shared Cloudflare tunnel is up. The Vite server whitelists the publi
 
 ## Roadmap
 
-Ordered roughly by dependency. Nothing below exists in the codebase yet except where noted.
+Ticked items are done; unticked ones are not in the codebase.
 
 - [x] **Migrations & seed** — `synchronize: false`, baseline migration for the 25 core tables,
       idempotent seed, CI drift check.
@@ -457,17 +525,20 @@ Ordered roughly by dependency. Nothing below exists in the codebase yet except w
       local-disk upload), with a single `CourseAccessService` answering "who may see/change what".
       `frontend/src/mocks/course.ts` is **deleted**: the catalog, course detail, lesson viewer and the
       teacher authoring area all read the API.
-- [ ] **Learning activity** — the `learning_events` writer endpoint (the table and its indexes
-      already exist).
-- [ ] **Analytics** — aggregation endpoints (trends, cohort comparison) for the teacher dashboard.
-- [ ] **AI service** — independent FastAPI service for at-risk prediction and result explanations,
-      reachable only from the internal network.
-- [ ] **Queue** — Redis + BullMQ so NestJS never blocks on a heavy inference job.
-- [ ] **Explainability & interventions** — `risk_predictions`, feature contributions and the
-      resulting intervention/audit trail.
-- [ ] **Notifications** — in-app/email alerts when a learner is flagged.
-- [ ] **Tests** — Jest is configured on the backend but there are no specs yet; adding unit and e2e
-      coverage is E13.
+- [x] **Enrolment, progress, quizzes & submissions** — my courses, lesson progress, quiz authoring,
+      attempts, file submissions, grading and feedback.
+- [x] **Learning activity** — `learning_events` written by lesson and quiz actions (best-effort).
+- [x] **Analytics & early warning** — dashboard, ASP risk rules calibrated on OULAD, explanations,
+      capacity-limited planning, per-class filtering.
+- [x] **Explainability & interventions** — reasons/exceptions per learner, AI-drafted interventions,
+      outcome evaluation, prompt-driven notifications with clingo targeting.
+- [x] **Notifications** — in-app notifications, risk alerts for teachers and learners, deadline reminders.
+- [x] **AI tutor & catalogue** — DeepSeek tutor, university course outlines, AI-generated content and quizzes.
+- [x] **Tests** — Jest unit/e2e on the backend, Playwright suite in `e2e/`.
+- [ ] **Queue** — Redis + BullMQ so NestJS never blocks on a heavy job.
+- [ ] **Separate AI service** — independent FastAPI inference service.
+- [ ] **Email** — real mail delivery (reset links and alerts are in-app/log only).
+- [ ] **Test job in CI** — CI lints, builds and checks migrations but does not run the test suites.
 
 ---
 
@@ -475,12 +546,10 @@ Ordered roughly by dependency. Nothing below exists in the codebase yet except w
 
 - Every endpoint except the public list above requires a token; authorization is enforced in the
   services/guards, not only in the UI.
-- No test suite yet (deferred by decision on 2026-10-03); the CI `test` job is not present. The
-  deferred cases are E1-T9 (unit), the e2e half of E1-T6, E2-T6 (user RBAC) and E3-T10 (content
-  permissions) — all parked in E13-T4. Those epics were verified instead by throwaway end-to-end
-  scripts run against a live server (E3: permissions, course/section/lesson lifecycle, reorder
-  invariants, upload limits and traversal, prerequisites/eligibility, cohorts/instructors) — the
-  scripts are **not** committed, so the verification is not reproducible from the repository.
+- The test suites run locally only; CI has no `test` job.
+- In the prompt-driven notification tab, criteria are extracted from the prompt by keyword matching
+  (not by the LLM), and its "days inactive" figure comes from a separate collector, so it can differ
+  slightly from the early-warning value computed from `learning_events`.
 - IP-based rate limiting (`429`) is not implemented — only the per-account login lockout is; the IP
   part is deferred to E13-T4.
 - The dev password-reset email is a server log line, not a real email (no mail module yet).
@@ -499,20 +568,12 @@ Ordered roughly by dependency. Nothing below exists in the codebase yet except w
   ever becomes author-supplied by untrusted roles.
 - Catalog search uses `LOWER(...) LIKE`; the `idx_courses_search_tsv` GIN index exists in the
   database but no query uses it yet, so search does not scale past a few thousand courses.
-- Enrolment is create-only (`POST /api/enrollments`). Listing, cancelling and progress
-  (`lesson_progress`, `progress_percent`) still belong to E4, as does the learner-status derivation
-  (`in-progress`/`future`/`past`) the old mock used to fake.
 - User management covers list/filter/pagination, role change and status change only. `POST /api/users`,
   `PATCH|DELETE /api/users/:id` and the avatar routes are still specification-only, and the profile
   payload has no `summary` block yet (it needs `enrollments`/`submissions` from E4/E5).
-- Teacher data scoping is **structural** from E3 (`cohorts` + `course_instructors.cohort_id`), but no
-  query filters learner data by class yet — that arrives with the analytics dashboard (E8). At E3 a
-  co-instructor assigned to one class still has content rights over the whole course, which is
-  deliberate: chapters and lessons do not belong to a class.
-- `risk_feature_contributions` and the two analytics materialized views are **not** in the baseline
-  migration — the epics that need them (E8, E9) add their own migrations. `cohorts`,
-  `course_instructors` and `course_prerequisites` were added by
-  `1791022171040-CreateCohortsInstructorsPrerequisites`, which also gave `enrollments.cohort_id` its
-  foreign key (the `TODO(E3, was E2-T3)` in the entity is gone).
+- A co-instructor assigned to one class still has content rights over the whole course, which is
+  deliberate: chapters and lessons do not belong to a class. The analytics pages filter learner data
+  by class (`cohortId`).
+- Long-running work (risk runs, LLM calls) runs inside the API process; there is no job queue.
 - UI copy and API messages are in Vietnamese. Code comments are mixed: older files use Vietnamese,
   newer ones English. This README is English; `frontend/src/components/README.md` is Vietnamese.

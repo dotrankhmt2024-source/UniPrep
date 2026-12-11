@@ -324,7 +324,7 @@ const CourseAnalyticsPage = () => {
 						</h2>
 						<p className="text-body-md text-on-surface-variant">
 							ASP chọn tối đa{' '}
-							<Tooltip title="Sức xử lý của giảng viên trong lượt này: ASP tối ưu để xử lý được nhiều điểm rủi ro nhất trong giới hạn này, không nhắc lại học viên vừa được can thiệp trong 7 ngày.">
+							<Tooltip title="Sức xử lý của giảng viên trong lượt này: chọn các học viên rủi ro cao nhất trong giới hạn này (không nhắc lại học viên vừa được can thiệp trong 7 ngày), rồi ASP chọn hành động phù hợp nhất cho từng người.">
 								<InputNumber
 									size="small"
 									min={0}

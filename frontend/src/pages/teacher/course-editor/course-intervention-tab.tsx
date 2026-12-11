@@ -125,6 +125,15 @@ export const CourseInterventionTab = ({
 		}
 	};
 
+	const SOURCE_LABEL: Record<
+		NonNullable<StudentInterventionItemResult['draftSource']>,
+		string
+	> = {
+		llm: 'LLM soạn',
+		ai_service: 'AI service soạn',
+		template: 'Mẫu soạn sẵn',
+	};
+
 	const getStatusTag = (status: StudentInterventionItemResult['status']) => {
 		switch (status) {
 			case 'sent':
@@ -141,15 +150,16 @@ export const CourseInterventionTab = ({
 	return (
 		<div className="space-y-space-lg">
 			<Card
-				title="Chạy hệ thống Cảnh báo sớm & Can thiệp AI (MCP + ASP + LLM)"
+				title="Thông báo theo prompt: dữ liệu học tập + luật ASP + LLM"
 				bordered={false}
 				className="shadow-sm"
 			>
 				<Paragraph className="text-on-surface-variant">
-					Nhập yêu cầu bằng ngôn ngữ tự nhiên (prompt). Hệ thống sẽ tự động tổng
-					hợp dữ liệu hành vi học tập (MCP), đánh giá điều kiện (ASP), soạn thảo
-					cá nhân hoá (LLM) và kiểm chứng chống ảo giác trước khi gửi thông báo
-					tới học viên.
+					Nhập yêu cầu bằng ngôn ngữ tự nhiên (prompt). Hệ thống trích tiêu chí
+					từ prompt, tổng hợp dữ liệu học tập của từng học viên, dùng luật ASP
+					(clingo) quyết định ai cần nhắc (không nhắc lại người vừa được can
+					thiệp trong 7 ngày), để LLM soạn tin riêng, rồi kiểm tra mọi con số
+					trong tin phải khớp dữ liệu thật trước khi gửi.
 				</Paragraph>
 
 				<Form
@@ -294,10 +304,22 @@ export const CourseInterventionTab = ({
 										title: 'Trạng thái xử lý',
 										dataIndex: 'status',
 										key: 'status',
-										render: (status) => getStatusTag(status),
+										render: (
+											status: StudentInterventionItemResult['status'],
+											record: StudentInterventionItemResult,
+										) => (
+											<div className="space-y-1">
+												{getStatusTag(status)}
+												{record.draftSource && (
+													<div className="text-xs text-on-surface-variant">
+														{SOURCE_LABEL[record.draftSource]}
+													</div>
+												)}
+											</div>
+										),
 									},
 									{
-										title: 'Lý do / Diễn giải ASP',
+										title: 'Lý do (luật ASP)',
 										dataIndex: 'aspReason',
 										key: 'aspReason',
 									},
@@ -395,7 +417,13 @@ export const CourseInterventionTab = ({
 							<Text>{selectedResult.aspReason}</Text>
 						</div>
 						<div className="rounded-lg bg-surface-container-low p-3">
-							<Text strong>Nội dung thông báo (LLM soạn):</Text>
+							<Text strong>
+								Nội dung thông báo
+								{selectedResult.draftSource
+									? ` (${SOURCE_LABEL[selectedResult.draftSource]})`
+									: ''}
+								:
+							</Text>
 							<div className="mt-2 whitespace-pre-wrap text-on-surface">
 								{selectedResult.generatedContent}
 							</div>
@@ -404,7 +432,7 @@ export const CourseInterventionTab = ({
 							selectedResult.groundingIssues.length > 0 && (
 								<div className="rounded-lg bg-error/10 p-3 text-error">
 									<Text strong className="text-error">
-										Cảnh báo Grounding:
+										Lệch dữ kiện (đã chặn, không gửi):
 									</Text>
 									<ul className="list-disc pl-4">
 										{selectedResult.groundingIssues.map((issue, idx) => (

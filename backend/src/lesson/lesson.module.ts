@@ -6,6 +6,7 @@ import { Quiz } from '../exercise/entities/quiz.entity';
 import { Submission } from '../exercise/entities/submission.entity';
 import { CatalogLearningModule } from '../catalog-learning/catalog-learning.module';
 import { CourseModule } from '../course/course.module';
+import { LearningActivityModule } from '../learning-activity/learning-activity.module';
 import { NotificationModule } from '../notification/notification.module';
 import { StorageModule } from '../storage/storage.module';
 import { LessonMaterial } from './entities/lesson-material.entity';
@@ -44,6 +45,7 @@ import { SectionsController } from './sections.controller';
 		CourseModule,
 		NotificationModule,
 		CatalogLearningModule,
+		LearningActivityModule,
 		// `StorageModule` là `@Global()` nhưng vẫn import tường minh: phụ thuộc hiện ra ngay trong
 		// `imports` giúp đọc module là biết nó ghi tệp lên đĩa (và không phụ thuộc vào thứ tự nạp
 		// module toàn cục).

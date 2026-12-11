@@ -12,9 +12,7 @@ export type InterventionType =
 export type RiskLevel = 'low' | 'medium' | 'high';
 
 export type StudentInterventionDecisionStatus =
-	| 'sent'
-	| 'skipped_by_asp'
-	| 'blocked_ungrounded';
+	'sent' | 'skipped_by_asp' | 'blocked_ungrounded';
 
 export interface RunPromptInterventionPayload {
 	courseId: string;
@@ -36,6 +34,8 @@ export interface StudentInterventionItemResult {
 	groundingIssues?: string[];
 	generatedTitle?: string;
 	generatedContent?: string;
+	/** Nguồn soạn tin: `llm` (DeepSeek), `ai_service` (service ngoài), `template` (mẫu soạn sẵn). */
+	draftSource?: 'llm' | 'ai_service' | 'template';
 	interventionId?: string;
 	notificationId?: string;
 	contextSummary: {
