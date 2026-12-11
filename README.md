@@ -18,6 +18,21 @@ text, slides and video — the platform is not tied to any particular subject.
 > **API specification:** Swagger UI at https://uniprep.pods.io.vn/docs, OpenAPI JSON at
 > https://uniprep.pods.io.vn/docs-json (YAML: `/docs-yaml`).
 
+### Try it online
+
+Open https://uniprep.pods.io.vn and sign in with one of these demo accounts (password `UniPrep@2026`):
+
+| Role | Account | What to look at |
+|---|---|---|
+| Admin | `admin@uniprep.test` | User management: filters, role and status changes |
+| Teacher (course owner) | `giangvien1@uniprep.test` | Course editor, quiz manager, **MATH101 → Phân tích** (early warning, interventions), prompt-driven notifications |
+| Teacher (class `L01` only) | `giangvien2@uniprep.test` | Same pages, scoped to one class |
+| Student | `hocvien@uniprep.test` | Catalogue, my courses, lessons, quizzes, **Trợ giảng AI** (try course GIT101), notifications |
+
+The online database is a copy of the team's demo data (8 courses, 47 accounts, learning history),
+so the analytics pages show real risk levels. Demo data may be reset at any time; do not enter
+personal information.
+
 ### Feature overview
 
 | Area | What exists |
