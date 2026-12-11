@@ -1,0 +1,17 @@
+# Chỉ gửi những gì Dockerfile cần lên Cloud Build.
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+backend/uploads
+backend/openapi.json
+.git
+.github
+.husky
+.vscode
+docs
+e2e
+deploy
+*.md

@@ -1,32 +1,62 @@
+# CD: push lên main -> build image (frontend + backend, xem Dockerfile) -> deploy Cloud Run "uniprep".
+# Đăng nhập GCP bằng Workload Identity Federation, không có khoá JSON hay secret nào trong repo:
+# provider `github-uniprep` chỉ tin repo dotrankhmt2024-source/UniPrep, nhánh main.
+# Biến môi trường, secret (Secret Manager) và volume uploads (GCS) đã đặt sẵn trên service;
+# bước deploy chỉ thay image nên giữ nguyên cấu hình đó. Migration tự chạy khi container khởi động
+# (DB_MIGRATIONS_RUN=true).
 name: Deploy
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'e2e/**'
   workflow_dispatch:
-    inputs:
-      branch:
-        description: Branch to deploy
-        required: false
-        default: main
 
 concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+env:
+  PROJECT_ID: plucky-paratext-517215-m1
+  REGION: asia-southeast1
+  SERVICE: uniprep
+  IMAGE: asia-southeast1-docker.pkg.dev/plucky-paratext-517215-m1/cloud-run-source-deploy/uniprep
+
 jobs:
   deploy:
-    name: Deploy to LAPTOP-1D7N1LCO
-    # Runner tự cài trên máy Windows, gắn label `uniprep`.
-    runs-on: [self-hosted, Windows, X64, uniprep]
+    name: Deploy to Cloud Run
+    runs-on: ubuntu-latest
     environment: production
-
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      # Cố ý KHÔNG dùng actions/checkout ở đây.
-      # Mặc định checkout chạy `git clean -ffdx` -> xoá sạch file bị gitignore
-      # (backend/.env, frontend/.env, node_modules, dist). Script deploy tự
-      # `git fetch` + `git pull --ff-only` trong thư mục live nên an toàn hơn:
-      # có thay đổi chưa commit thì nó TỪ CHỐI chứ không ghi đè.
-      - name: Deploy
-        shell: cmd
-        run: D:\Bach_Khoa\DATH\UniPrep\deploy\deploy.bat ${{ inputs.branch || github.ref_name }}
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/486506245629/locations/global/workloadIdentityPools/github/providers/github-uniprep
+          service_account: github-uniprep-deployer@plucky-paratext-517215-m1.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push image (tag = commit SHA)
+        run: |
+          gcloud auth configure-docker ${REGION}-docker.pkg.dev --quiet
+          docker build -t "${IMAGE}:${GITHUB_SHA}" .
+          docker push "${IMAGE}:${GITHUB_SHA}"
+
+      - name: Deploy (image only, keep env/secrets/volumes)
+        run: gcloud run deploy "${SERVICE}" --image "${IMAGE}:${GITHUB_SHA}" --region "${REGION}" --quiet
+
+      - name: Health check
+        run: |
+          RUN_URL=$(gcloud run services describe "${SERVICE}" --region "${REGION}" --format='value(status.url)')
+          for i in 1 2 3 4 5 6; do
+            curl -fsS "${RUN_URL}/api/health" && exit 0
+            sleep 10
+          done
+          exit 1

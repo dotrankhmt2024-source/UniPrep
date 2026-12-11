@@ -13,6 +13,8 @@ text, slides and video — the platform is not tied to any particular subject.
 > assistant, the university course-outline catalogue and the analytics/early-warning loop (risk
 > prediction → ASP-planned interventions → outcome tracking) all run against the real API. What is
 > still missing is listed under [Roadmap](#roadmap) and [Known limitations](#known-limitations).
+>
+> **Live:** https://uniprep.pods.io.vn (Google Cloud Run, deployed from `main`).
 
 ### Feature overview
 
@@ -68,7 +70,7 @@ and [`risk-evaluation-oulad.md`](docs/03-architecture/risk-evaluation-oulad.md) 
 | Rule engine | `clingo-wasm` | ASP programs for risk rules, intervention planning and prompt targeting; every call has a time limit |
 | LLM | DeepSeek (OpenAI-compatible API) | AI tutor, lesson/quiz generation, intervention drafts; optional, features degrade to "not configured" or templates without `DEEPSEEK_API_KEY` |
 | Tests | Jest (backend unit + e2e), Playwright (`e2e/`) | See [Tests](#tests) |
-| CI/CD | GitHub Actions | CI on push/PR, deploy through a self-hosted Windows runner |
+| CI/CD | GitHub Actions + Google Cloud Run | CI on push/PR; push to `main` deploys to Cloud Run (see [CI/CD and deployment](#cicd-and-deployment)) |
 
 Not present: Redis + BullMQ (jobs run in-process) and a separate FastAPI inference service
 (`AI_SERVICE_URL` is only used when set; otherwise the backend calls DeepSeek directly).
@@ -130,7 +132,7 @@ UniPrep/
 ├── e2e/                     Playwright end-to-end suite (own package, own `uniprep_e2e` DB)
 ├── docs/                    requirements, API/DB specs, architecture (risk model), plan
 ├── testing_guild.md         manual testing guide for testers
-├── deploy/                  Windows deploy scripts (stop → pull → build → start)
+├── Dockerfile               production image (frontend + backend) for Cloud Run
 └── .github/                 workflows (ci.yml, deploy.yml), issue/PR templates, labels.yml
 ```
 
@@ -146,7 +148,6 @@ UniPrep/
   CREATE DATABASE uniprep;
   ```
 
-- Windows only if you intend to use the scripts in `deploy/`.
 
 ---
 
@@ -479,32 +480,33 @@ write `src/analytics/risk/risk-calibration.json` and the evaluation report).
 The migrations job uses a `postgres:17` service container, so it never touches the real dev
 database.
 
-**Deploy** (`.github/workflows/deploy.yml`) runs on pushes to `main` or manually via
-`workflow_dispatch`, on the self-hosted Windows runner labelled `uniprep`. It deliberately does
-**not** use `actions/checkout`, because the default `git clean -ffdx` would delete gitignored
-runtime files (`.env`, `node_modules`, `dist`). Instead it calls `deploy/deploy.bat`, which:
+**Deploy** (`.github/workflows/deploy.yml`) runs on pushes to `main` (except docs/e2e-only changes)
+or manually via `workflow_dispatch`. Production is **Google Cloud Run**, service `uniprep` in
+`asia-southeast1`, public at **https://uniprep.pods.io.vn**:
 
-1. stops the running services (`deploy/stop.ps1`, kills whatever listens on ports 3000/5173),
-2. `git fetch` + `git checkout <branch>` + `git pull --ff-only` — this **refuses** instead of
-   overwriting if the live tree has uncommitted changes,
-3. `npm ci` + `npm run build` in `backend/`, `npm ci` in `frontend/`,
-4. restarts both services detached (`deploy/start.vbs`), each with its own log file.
+1. GitHub Actions signs in to GCP with Workload Identity Federation (provider `github-uniprep`,
+   trusts only this repository's `main` branch; no key or secret is stored in GitHub),
+2. builds the root `Dockerfile` (frontend `dist` + backend `dist` in one Node 24 image) and pushes it
+   to Artifact Registry, tagged with the commit SHA,
+3. `gcloud run deploy --image …` replaces only the image, so env vars, secrets and volumes set on
+   the service are kept,
+4. polls `/api/health` until the new revision answers.
 
-> **Migrations are not run by the deploy script yet.** Before the first deployment that relies on
-> a schema change, run `npm run migration:run` (and `npm run seed` for a demo environment) by hand;
-> wiring it into `deploy.bat` is part of E14-T6.
+How production is wired:
 
-Manual operations from `deploy/`:
-
-| Script | Effect |
+| Piece | Value |
 |---|---|
-| `deploy.bat [branch]` | Full deploy pipeline (default branch: `main`) |
-| `start.bat` / `stop.bat` / `restart.bat` | Control the backend `:3000` and frontend `:5173` |
-| `backend.log`, `frontend.log` | Runtime logs (gitignored) |
+| Process | One container: NestJS serves the API under `/api` **and** the built frontend (`FRONTEND_DIST`, SPA fallback to `index.html`) |
+| Database | Supabase Postgres (session pooler, `DB_SSL=true`), dedicated role `uniprep_app` whose `search_path` is the schema `uniprep` |
+| Migrations | Applied automatically at container start (`DB_MIGRATIONS_RUN=true`) |
+| Secrets | GCP Secret Manager: `uniprep-db-password`, `uniprep-jwt-secret`, `uniprep-deepseek-api-key`, `uniprep-catalog-db-password` |
+| Uploads | Cloud Storage bucket `uniprep-uploads-plucky-paratext-517215-m1` mounted at `/app/uploads` (Cloud Run volume) |
+| Scale | `min-instances=0` (cold start of a few seconds), `max-instances=1` (in-process scheduler and clingo queue assume a single instance) |
+| Upload limit | `MAX_UPLOAD_SIZE_MB=30`: Cloud Run rejects request bodies above 32 MiB |
 
-`start.vbs` runs the backend from the prebuilt `dist/` and the frontend as a Vite dev server, then
-ensures the shared Cloudflare tunnel is up. The Vite server whitelists the public hostname in
-`vite.config.ts` and proxies `/api` to the backend.
+Changing an env var or secret is done on the service, not in the workflow, e.g.
+`gcloud run services update uniprep --region asia-southeast1 --update-env-vars KEY=value`.
+Logs: `gcloud run services logs read uniprep --region asia-southeast1 --limit 50`.
 
 ---
 
@@ -553,12 +555,11 @@ Ticked items are done; unticked ones are not in the codebase.
 - IP-based rate limiting (`429`) is not implemented — only the per-account login lockout is; the IP
   part is deferred to E13-T4.
 - The dev password-reset email is a server log line, not a real email (no mail module yet).
-- Uploaded material files live on **local disk** (`UPLOAD_DIR`, default `./uploads`, gitignored) and
-  are served statically at `/uploads/lessons/**` — **only** the `lessons/` subtree is mounted, because
-  `UPLOAD_DIR/submissions/` holds learners' personal work and must never be reachable without an
-  authorization check. `fileUrl` is built from `PUBLIC_BASE_URL`. That does not share across
-  instances — a deployment with more than one node needs a shared volume or object storage (recorded
-  as resolved-with-caveat in `docs/02-specs/api-specification.md` §13).
+- Uploaded files live under `UPLOAD_DIR` (default `./uploads`, gitignored); in production that path
+  is a Cloud Storage bucket mounted into the container. Only the `lessons/` subtree is served
+  statically at `/uploads/lessons/**`, because `UPLOAD_DIR/submissions/` holds learners' personal work
+  and must never be reachable without an authorization check. `fileUrl` is built from
+  `PUBLIC_BASE_URL`.
 - Submission files are served through authenticated endpoints only: `GET /api/submission-files/:id/download`
   (Bearer) and `GET /api/submission-files/:id/view?token=…` (short-lived HMAC token in the URL, so the
   browser can render PDFs inline). The view token cannot be revoked — it simply expires after 15

@@ -21,6 +21,7 @@ export const AppDataSource = new DataSource({
 	username: process.env.DB_USERNAME ?? 'postgres',
 	password: process.env.DB_PASSWORD ?? 'postgres',
 	database: process.env.DB_NAME ?? 'uniprep',
+	ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
 
 	// Postgres 13+ có sẵn `gen_random_uuid()` trong core, không cần extension nào;
 	// mặc định của TypeORM lại là `uuid-ossp` (uuid_generate_v4) nên phải ghi rõ.

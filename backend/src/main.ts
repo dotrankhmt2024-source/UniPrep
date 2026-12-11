@@ -7,6 +7,7 @@ import {
 	ValidationPipe,
 } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import type { NextFunction, Request, Response } from 'express';
 import { resolve } from 'node:path';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -69,6 +70,30 @@ async function bootstrap() {
 	app.useStaticAssets(resolve(uploadDir, 'lessons'), {
 		prefix: '/uploads/lessons/',
 	});
+
+	/**
+	 * Bản deploy (Cloud Run) chạy một tiến trình duy nhất: backend phục vụ luôn frontend đã build.
+	 * Bật khi có `FRONTEND_DIST` (thư mục `frontend/dist`). Mọi GET không thuộc `/api`, `/uploads`,
+	 * `/docs` và không khớp tệp tĩnh thì trả `index.html` để React Router xử lý.
+	 * Ở máy dev biến này để trống: frontend chạy bằng Vite như cũ.
+	 */
+	const frontendDist = configService.get<string>('FRONTEND_DIST');
+	if (frontendDist) {
+		const distDir = resolve(frontendDist);
+		const indexHtml = resolve(distDir, 'index.html');
+		app.useStaticAssets(distDir, { index: false });
+		app.use((req: Request, res: Response, next: NextFunction) => {
+			if (
+				req.method !== 'GET' ||
+				/^\/(api|uploads|docs)(\/|$)/.test(req.path) ||
+				!req.accepts('html')
+			) {
+				next();
+				return;
+			}
+			res.sendFile(indexHtml);
+		});
+	}
 
 	const rawOrigins = configService.get<string>('CORS_ORIGINS', '');
 	const originList = rawOrigins

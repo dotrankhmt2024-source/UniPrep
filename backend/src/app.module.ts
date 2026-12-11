@@ -43,7 +43,14 @@ import { RolesGuard } from './common/guards/roles.guard';
 				synchronize: false,
 				migrations: [__dirname + '/database/migrations/*{.ts,.js}'],
 				migrationsTableName: 'typeorm_migrations',
-				migrationsRun: false,
+				// Bản deploy đặt DB_MIGRATIONS_RUN=true để mỗi lần khởi động tự áp migration còn thiếu.
+				migrationsRun: config.get<string>('DB_MIGRATIONS_RUN') === 'true',
+				// DB online (Supabase pooler) cần TLS; DB local thì không.
+				ssl:
+					config.get<string>('DB_SSL') === 'true'
+						? { rejectUnauthorized: false }
+						: false,
+				extra: { max: Number(config.get<string>('DB_POOL_MAX') ?? 10) },
 				logging: false,
 			}),
 		}),
