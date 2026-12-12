@@ -406,6 +406,7 @@
 				}
 			}
 			if (id === 'evaluation') {
+				bindThresholdTrial();
 				select.onchange = () => {
 					const i = select.selectedIndex;
 					document.getElementById('metric-note').textContent = metricNotes[i];
