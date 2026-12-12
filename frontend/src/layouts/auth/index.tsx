@@ -39,7 +39,8 @@ const AuthLayout = () => {
 			</div>
 
 			<p className="mt-space-lg text-center font-label-sm font-label-sm text-on-surface-variant">
-				© {new Date().getFullYear()} UniPrep — Đồ án tốt nghiệp
+				© {new Date().getFullYear()} UniPrep — Đồ án tổng hợp - hướng Công nghệ
+				phần mềm
 			</p>
 		</div>
 	);
