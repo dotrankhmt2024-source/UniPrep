@@ -296,3 +296,66 @@ figcaption code {
 		break-inside: avoid;
 	}
 }
+.study {
+	max-width: 900px;
+	margin: auto;
+	font-size: 17px;
+	line-height: 1.75;
+}
+.study p {
+	max-width: none;
+}
+.study article,
+.study .lead {
+	padding: clamp(18px, 4vw, 42px);
+	margin-bottom: 24px;
+}
+.study .lead {
+	background: #e8eefc;
+	border-radius: 18px;
+}
+.study aside {
+	padding: 20px;
+	background: #eff6fc;
+	border-left: 4px solid #3865cc;
+	border-radius: 4px 12px 12px 4px;
+}
+.study h2 {
+	margin: 6px 0 14px;
+	line-height: 1.35;
+	font-size: clamp(21px, 3vw, 27px);
+}
+.study aside h2 {
+	font-size: 21px;
+}
+.study p:last-child {
+	margin-bottom: 0;
+}
+.steps {
+	padding-left: 24px;
+}
+.steps li {
+	padding-left: 8px;
+	margin-bottom: 18px;
+}
+.steps li::marker {
+	font-weight: 750;
+	color: #214dca;
+}
+main:has(.study) {
+	max-width: 948px;
+}
+@media print {
+	.study article {
+		break-inside: auto;
+	}
+	.study h2 {
+		break-after: avoid;
+	}
+	.study aside {
+		break-inside: avoid;
+	}
+	.study {
+		font-size: 11pt;
+	}
+}

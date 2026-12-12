@@ -192,6 +192,7 @@
 		}</style
 	><link rel="stylesheet" href="project.css" />
 	<script src="project-report.js"></script>
+	<script src="project-evaluation.js"></script>
 	<header><nav></nav></header>
 	<main></main>
 	<script src="project-data.js"></script>
@@ -323,26 +324,7 @@
 						'Tài liệu và ERD đầy đủ',
 					);
 			if (id === 'testing') body = report();
-			if (id === 'evaluation')
-				body =
-					'<p>OULAD · Hiệu chỉnh trên 2013B và 2013J. Tập đánh giá 2014B và 2014J có 59.551 dòng theo từng mốc, 40,8% mang nhãn bỏ học hoặc không đạt.</p><article><h2>So sánh phương pháp</h2><select aria-label="Chỉ số"><option>AUC</option><option>Precision</option><option>Recall</option><option>F1</option></select><section style="margin-top:16px"></section>ASP kết hợp logistic đạt AUC 0,760, thấp hơn mức 0,796 của mô hình tham chiếu. Mỗi tín hiệu ASP có thể được giải thích bằng luật cụ thể. Chỉ cảnh báo mức cao nâng precision lên 83,8% nhưng recall giảm còn 38,4%.</article>' +
-					card(
-						'AUC theo ngày dự đoán',
-						bars(
-							[28, 56, 84, 112].map((d, i) => [
-								'Ngày ' + d,
-								[0.705, 0.763, 0.792, 0.839][i],
-							]),
-							0,
-						) +
-							'<p>Kết quả trên OULAD chưa chứng minh tác động của can thiệp đối với người học UniPrep.</p>',
-					) +
-					'<p>Kuzilek, Hlosta & Zdrahal (2017) · OULAD · CC BY 4.0</p>' +
-					link(
-						repo +
-							'/blob/b22d9a3/docs/03-architecture/risk-evaluation-oulad.md',
-						'Báo cáo thực nghiệm',
-					);
+			if (id === 'evaluation') body = evaluationReport();
 			main.innerHTML =
 				'<small>ĐỒ ÁN TỔNG HỢP / NHÓM 16</small><h1>' +
 				(id === 'home' ? 'Hồ sơ đồ án UniPrep' : info[id][0]) +
@@ -410,6 +392,7 @@
 			if (id === 'evaluation') {
 				select.onchange = () => {
 					const i = select.selectedIndex;
+					document.getElementById('metric-note').textContent = metricNotes[i];
 					out.innerHTML = bars(
 						[
 							['ASP + logistic · từ mức trung bình', 0.76, 0.594, 0.746, 0.661],
