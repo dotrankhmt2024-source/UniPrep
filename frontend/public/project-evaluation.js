@@ -1,10 +1,18 @@
-const metricNotes = [
-	'Điểm càng cao, hệ thống càng dễ xếp người cần hỗ trợ lên trước.',
-	'Trong số những trường hợp được cảnh báo, bao nhiêu trường hợp cuối cùng rút môn hoặc không đạt?',
-	'Trong số những trường hợp cuối cùng rút môn hoặc không đạt, hệ thống phát hiện được bao nhiêu?',
-	'Điểm này tính đến cả việc phát hiện người cần hỗ trợ và hạn chế cảnh báo nhầm.',
-];
+const metricNotes = english
+	? [
+			'Higher scores mean the system is better at putting students at risk first.',
+			'Of all flagged cases, how many ended in withdrawal or failure?',
+			'Of all cases ending in withdrawal or failure, how many did UniPrep flag?',
+			'This score balances finding students who need help with avoiding false alarms.',
+		]
+	: [
+			'Điểm càng cao, hệ thống càng dễ xếp người cần hỗ trợ lên trước.',
+			'Trong số những trường hợp được cảnh báo, bao nhiêu trường hợp cuối cùng rút môn hoặc không đạt?',
+			'Trong số những trường hợp cuối cùng rút môn hoặc không đạt, hệ thống phát hiện được bao nhiêu?',
+			'Điểm này tính đến cả việc phát hiện người cần hỗ trợ và hạn chế cảnh báo nhầm.',
+		];
 function evaluationReport() {
+	if (english) return englishEvaluation();
 	return `<div class="study">
 <div class="lead"><small>01 / DỮ LIỆU HIỆN CÓ</small>
 <h2>UniPrep biết gì về quá trình học của mỗi người?</h2>
@@ -54,4 +62,54 @@ ${bars(
 <div class="lead"><h2>Nguồn dữ liệu và tài liệu</h2>
 <p>OULAD · Kuzilek, Hlosta & Zdrahal (2017) · CC BY 4.0</p>
 <div class="row">${link(repo + '/blob/b22d9a3/docs/03-architecture/risk-asp-oulad.md', 'Phương pháp và luật ASP')}${link(repo + '/blob/b22d9a3/docs/03-architecture/risk-evaluation-oulad.md', 'Bảng kết quả thực nghiệm')}</div></div></div>`;
+}
+function englishEvaluation() {
+	return `<div class="study">
+<div class="lead"><small>01 / AVAILABLE DATA</small>
+<h2>What does UniPrep know about each student?</h2>
+<ul class="steps">
+<li><b>Activity.</b> When did the student last study? How many days were they active in the past two weeks? How does that compare with the previous two weeks?</li>
+<li><b>Progress and deadlines.</b> Which assignments did the student complete, submit late or miss?</li>
+<li><b>Grades.</b> What is their average score? Did the latest score rise or fall compared with earlier work?</li>
+</ul></div>
+<article><small>02 / THE PROBLEM</small>
+<h2>Who should the instructor contact first this week?</h2>
+<p>Imagine that An visited the course on just two days in the past two weeks, submitted every assignment on time and averaged 85 out of 100. Binh visited almost every day, missed an assignment and averaged 65.</p>
+<p>Can we use what we know today to predict <b>who might withdraw or fail by the end of the course</b>? If the instructor has hundreds of students and time to contact only three, who should they choose?</p></article>
+
+<article><small>03 / CHOOSING A METHOD</small>
+<h2>From warning signs to a shortlist</h2>
+<p>After reviewing similar problems in early warning and resource allocation, we chose Answer Set Programming (ASP). It lets us specify rules and exceptions and find the best outreach plan within the time available.</p>
+<p>An submits work on time and earns good grades, so the system sets aside the low activity signal. For Binh, it flags both a missed assignment and low grades. The instructor can check both reasons against the gradebook and submission history.</p></article>
+
+<article><small>04 / FIRST PROTOTYPE</small>
+<h2>ASP can find the best plan. Where do the risk scores come from?</h2>
+<p>In our example, UniPrep excludes anyone who received support in the past seven days. ASP then selects up to three eligible students with the highest combined risk score and suggests an action for each.</p>
+<p>In the first prototype, we set the thresholds and points for each signal by hand. That let us try the workflow, but two questions remained.</p>
+<aside><b>How long should a student be inactive before we worry? How much more weight should a missed assignment carry than a late one?</b></aside></article>
+
+<article><small>05 / LEARNING FROM REAL DATA</small>
+<h2>Testing predictions on completed courses</h2>
+<p>The Open University Learning Analytics Dataset (OULAD) comes from the UK’s Open University. Like UniPrep, it records activity, submission dates and grades. It also tells us which students passed, failed or withdrew.</p>
+<p>We used the 2013 classes to test thresholds and learn how much each signal should count. For example, we tried activity thresholds from one to eight days over two weeks. The threshold we selected flags students active on <b>fewer than three days</b>.</p>
+<p>We applied those thresholds to the ASP rules and used the learned weights to score risk. Every 28 days in the 2014 classes, we made predictions using only the data available by that day and compared them with final outcomes.</p>
+<div class="grid"><aside><small>OUT OF 100 ALERTS</small><h2>About 59 were correct</h2>In about 41 cases, students still passed. Instructors should review the reasons before reaching out.</aside><aside><small>OUT OF 100 AT-RISK CASES</small><h2>About 75 were detected</h2>About 25 went undetected. Instructors should still watch for other signs of difficulty.</aside></div>
+<details><summary>Compare the methods</summary><p><label>Metric <select aria-label="Metric"><option>AUC</option><option>Precision</option><option>Recall</option><option>F1</option></select></label></p><section></section><aside id="metric-note" aria-live="polite"></aside>
+<h2>Ranking performance by prediction date</h2>
+${bars(
+	[28, 56, 84, 112].map((day, i) => [
+		'Day ' + day + ' · AUC',
+		[0.705, 0.763, 0.792, 0.839][i],
+	]),
+	0,
+)}
+</details><p>Of 3,014 withdrawals with a known date, the system flagged 2,595 in advance. Half of these warnings came at least 68 days before withdrawal.</p></article>
+<article><small>06 / USING UNIPREP’S OWN DATA</small>
+<h2>How will the thresholds change?</h2>
+<p>UniPrep students may follow different schedules. In a weekend class, studying on two days over two weeks might be perfectly normal.</p>
+<p><b>We can adjust both thresholds and scoring.</b> Once UniPrep has enough learning history and final grades, we plan to repeat the process on its own data, validate the results on later classes and update the settings.</p>
+<a href="https://youtu.be/TE9Am1YDO70?t=926" target="_blank" rel="noopener">Watch a follow-up after an intervention (Vietnamese) ↗</a></article>
+<div class="lead"><h2>Data and references</h2>
+<p>OULAD · Kuzilek, Hlosta & Zdrahal (2017) · CC BY 4.0</p>
+<div class="row">${link(repo + '/blob/b22d9a3/docs/03-architecture/risk-asp-oulad.md', 'Method and ASP rules (Vietnamese)')}${link(repo + '/blob/b22d9a3/docs/03-architecture/risk-evaluation-oulad.md', 'Experimental results (Vietnamese)')}</div></div></div>`;
 }

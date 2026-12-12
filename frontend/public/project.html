@@ -15,38 +15,27 @@
 			color: #142b46;
 			font: 16px/1.65 system-ui;
 		}
-		header {
-			background: #122c48;
-			color: white;
-		}
-		nav,
+
 		main {
 			max-width: 1080px;
 			margin: auto;
 			padding: 24px;
 		}
-		nav,
+
 		.row {
 			display: flex;
 			align-items: center;
 			gap: 16px;
 			flex-wrap: wrap;
 		}
-		nav b {
-			font-size: 24px;
-			margin-right: auto;
-		}
+
 		a {
 			color: #00695e;
 			font-weight: 600;
 			text-decoration: none;
 		}
-		nav a {
-			color: #dae5fa;
-			font-size: 14px;
-		}
-		a:hover,
-		nav a.active {
+
+		a:hover {
 			text-decoration: underline;
 			text-underline-offset: 6px;
 			color: #18b89a;
@@ -150,7 +139,6 @@
 		}
 		@media (max-width: 600px) {
 			main,
-			nav,
 			article,
 			details {
 				padding: 14px;
@@ -158,9 +146,6 @@
 			.edge b {
 				font-size: 12px;
 				padding: 6px;
-			}
-			nav {
-				gap: 10px;
 			}
 		}
 		button {
@@ -191,57 +176,73 @@
 			max-height: 82vh;
 		}</style
 	><link rel="stylesheet" href="project.css" />
+	<script>
+		const english = new URLSearchParams(location.search).get('lang') === 'en';
+		const tr = (vi, en) => (english ? en : vi);
+		document.documentElement.lang = tr('vi', 'en');
+	</script>
 	<script src="project-report.js"></script>
 	<script src="project-evaluation.js"></script>
-	<header><nav></nav></header>
+	<header class="mast">
+		<button id="menu" aria-controls="sidebar" aria-expanded="false">☰</button
+		><a class="brand" href="#home"><b>U</b> UniPrep <span>Docs</span></a
+		><a id="language"></a>
+	</header>
+	<nav id="sidebar"></nav>
 	<main></main>
 	<script src="project-data.js"></script>
+	<script src="project-schema.js"></script>
+	<script src="project-explorer.js"></script>
 	<script>
 		const pages = {
-			home: 'Tổng quan',
-			architecture: 'Kiến trúc',
-			database: 'Dữ liệu',
-			testing: 'Kiểm thử',
-			evaluation: 'Đánh giá',
+			home: tr('Tổng quan', 'Overview'),
+			architecture: tr('Kiến trúc', 'Architecture'),
+			database: tr('Dữ liệu', 'Data model'),
+			testing: tr('Kiểm thử', 'Testing'),
+			evaluation: tr('Đánh giá', 'Evaluation'),
 		};
 		const repo = 'https://github.com/dotrankhmt2024-source/UniPrep';
 		const link = (url, name) => '<a href="' + url + '">' + name + ' ↗</a>';
 		const card = (title, body) =>
 			'<article><h2>' + title + '</h2>' + body + '</article>';
 		const grid = (items) => '<div class="grid">' + items.join('') + '</div>';
-		const edge = (a, r, b) =>
-			'<div class="edge"><b>' +
-			a +
-			'</b><code>' +
-			r +
-			'</code><b>' +
-			b +
-			'</b></div>';
 		const main = document.querySelector('main');
 		const { groups, suites } = snapshot;
 		const cases = suites.flatMap((s) => s[1]);
 		const passed = cases.filter((c) => c[1] === 'passed').length;
 		const info = {
 			architecture: [
-				'Kiến trúc hệ thống',
-				'Từ trình duyệt đến Cloud Run, cơ sở dữ liệu và các dịch vụ AI.',
+				tr('Kiến trúc hệ thống', 'System architecture'),
+				tr(
+					'Từ trình duyệt đến Cloud Run, cơ sở dữ liệu và các dịch vụ AI.',
+					'Follow a request from the browser to Cloud Run, databases and AI services.',
+				),
 			],
 			database: [
-				'Mô hình dữ liệu',
-				'Tra cứu quan hệ giữa các bảng trong 5 cụm ERD.',
+				tr('Mô hình dữ liệu', 'Data model'),
+				tr(
+					'Xem ERD và tra cứu cột, khóa ngoại, chỉ mục của 32 bảng.',
+					'Explore table relationships across five entity\u2013relationship diagrams.',
+				),
 			],
 			testing: [
-				'Kết quả kiểm thử',
+				tr('Kết quả kiểm thử', 'Test results'),
 				passed +
 					' / ' +
 					cases.length +
-					' bài Jest đạt · ' +
+					tr(' bài Jest đạt · ', ' Jest tests passed \u00b7 ') +
 					suites.length +
-					' bộ backend và 7 luồng E2E đã ghi hình.',
+					tr(
+						' bộ backend và 7 luồng E2E đã ghi hình.',
+						' backend suites and 7 recorded end-to-end workflows.',
+					),
 			],
 			evaluation: [
-				'Cảnh báo sớm',
-				'So sánh khả năng phát hiện học viên có nguy cơ bỏ học hoặc không đạt trên OULAD.',
+				tr('Cảnh báo sớm', 'Early warning evaluation'),
+				tr(
+					'So sánh khả năng phát hiện học viên có nguy cơ bỏ học hoặc không đạt trên OULAD.',
+					'Compare how well each approach identifies students at risk of withdrawal or failure on OULAD.',
+				),
 			],
 		};
 		function bars(rows, i) {
@@ -263,81 +264,140 @@
 				.join('');
 		}
 		function render() {
-			const hash = location.hash.slice(1);
+			const jumpToExplorer = location.hash === '#explorer';
+			const hash = jumpToExplorer ? 'database' : location.hash.slice(1);
 			const id = Object.hasOwn(pages, hash) ? hash : 'home';
-			document.querySelector('nav').innerHTML =
-				'<b>UniPrep</b>' +
+			const icons = {
+				home: 'M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3Z M12 7v14',
+				architecture:
+					'M8 3h8v6H8Z M12 9v4M5 16v-3h14v3M2 16h6v5H2ZM16 16h6v5h-6Z',
+				database:
+					'M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0V18a8 3 0 0 0 16 0V6 M4 12a8 3 0 0 0 16 0',
+				testing: 'M9 4H5v17h14V4h-4 M9 2h6v5H9Z M8 13l3 3 5-6',
+				evaluation: 'M3 3v18h18M7 16v-4m5 4V6m5 10V9',
+				api: 'M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+			};
+			const icon = (k) =>
+				`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[k]}"/></svg>`;
+			const side = document.querySelector('nav'),
+				menu = document.getElementById('menu');
+			const close = () => {
+				side.classList.remove('open');
+				menu.setAttribute('aria-expanded', 'false');
+			};
+			menu.setAttribute('aria-label', tr('Mục lục', 'Contents'));
+			side.setAttribute('aria-label', tr('Tài liệu', 'Documentation'));
+			menu.onclick = () =>
+				menu.setAttribute('aria-expanded', side.classList.toggle('open'));
+			side.onclick = close;
+			document.onkeydown = (e) => {
+				if (e.key === 'Escape' && side.classList.contains('open')) {
+					close();
+					menu.focus();
+				}
+			};
+			main.onclick = close;
+			close();
+			const language = document.getElementById('language');
+			language.href =
+				'?lang=' + tr('en', 'vi') + '#' + (jumpToExplorer ? 'explorer' : id);
+			language.lang = tr('en', 'vi');
+			language.innerHTML =
+				`<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>` +
+				tr('English', 'Tiếng Việt');
+			document.title = pages[id] + ' · UniPrep Docs';
+			side.innerHTML =
+				`<small>${tr('TÀI LIỆU DỰ ÁN', 'PROJECT DOCS')}</small>` +
 				Object.entries(pages)
 					.map(
 						([k, v]) =>
-							'<a class="' +
-							(id === k ? 'active' : '') +
-							'" href="#' +
-							k +
-							'">' +
-							v +
-							'</a>',
+							`<a ${id === k ? 'class="active" aria-current="page"' : ''} href="#${k}">${icon(k)}${v}</a>`,
 					)
 					.join('') +
-				link('https://uniprep.pods.io.vn/docs', 'API');
+				`<small>${tr('THAM KHẢO', 'REFERENCE')}</small><a href="https://uniprep.pods.io.vn/docs">${icon('api')}Swagger API ↗</a>`;
 			let body = '';
 			if (id === 'home')
 				body =
-					'<p>UniPrep kết hợp quản lý học tập, trợ giảng AI và cảnh báo sớm để giảng viên có thể hỗ trợ học viên kịp thời.</p><div class="row">' +
-					link('https://uniprep.pods.io.vn', 'Mở ứng dụng') +
-					link(repo + '#try-it-online', 'Tài khoản dùng thử') +
-					link(repo, 'Mã nguồn và cài đặt') +
-					link('https://uniprep.pods.io.vn/docs-json', 'OpenAPI JSON') +
+					'<p>' +
+					tr(
+						'UniPrep kết hợp quản lý học tập, trợ giảng AI và cảnh báo sớm để giảng viên có thể hỗ trợ học viên kịp thời.',
+						'UniPrep brings course management, AI tutoring and early warnings together so instructors can support students in time.',
+					) +
+					'</p><div class="row">' +
+					link(
+						'https://uniprep.pods.io.vn',
+						tr('Mở ứng dụng', 'Open UniPrep'),
+					) +
+					link(
+						repo + '#try-it-online',
+						tr('Tài khoản dùng thử', 'Demo accounts'),
+					) +
+					link(repo, tr('Mã nguồn và cài đặt', 'Source and setup')) +
 					'</div>' +
 					grid(
 						Object.entries(info).map(([k, [title, desc]], i) =>
 							card(
 								'<small>0' + (i + 1) + '</small><br>' + title,
-								'<p>' + desc + '</p><a href="#' + k + '">Xem chi tiết →</a>',
+								'<p>' +
+									desc +
+									'</p><a href="#' +
+									k +
+									'">' +
+									tr('Xem chi tiết', 'Learn more') +
+									' →</a>',
 							),
 						),
 					);
 			if (id === 'architecture')
 				body = `<article id="viewer" class="architecture">
- <div class="row"><small>HÌNH 01 · KIẾN TRÚC TỔNG THỂ</small>
- <div class="controls"><button id="minus" aria-label="Thu nhỏ">−</button> <button id="fit">Vừa khung</button> <button id="plus" aria-label="Phóng to">+</button> <button id="full">Toàn màn hình</button></div></div>
- <div id="canvas"><img src="architecture.svg" draggable="false" alt="React kết nối với NestJS trên Cloud Run. Backend đọc đề cương từ phòng đào tạo, lưu dữ liệu trên Supabase, đọc ghi tệp trong Cloud Storage và gọi DeepSeek."></div>
- <div class="row"><span>Nét liền biểu diễn chiều truyền dữ liệu. Nét đứt biểu diễn quá trình triển khai.</span>
- <div class="downloads"><a href="architecture.svg" target="_blank">Mở SVG ↗</a> · <a href="architecture.svg" download>Tải SVG ↓</a> · <a href="architecture.pdf" download>Tải PDF ↓</a></div></div>
+ <div class="row"><small>${tr('HÌNH 01 · KIẾN TRÚC TỔNG THỂ', 'FIGURE 01 · SYSTEM OVERVIEW')}</small>
+ <div class="controls"><button id="minus" aria-label="${tr('Thu nhỏ', 'Zoom out')}">−</button> <button id="fit">${tr('Vừa khung', 'Fit to view')}</button> <button id="plus" aria-label="${tr('Phóng to', 'Zoom in')}">+</button> <button id="full">${tr('Toàn màn hình', 'Fullscreen')}</button></div></div>
+ <div id="canvas"><img src="architecture${english ? '-en' : ''}.svg" draggable="false" alt="${tr('React kết nối với NestJS trên Cloud Run. Backend đọc đề cương từ phòng đào tạo, lưu dữ liệu trên Supabase, đọc ghi tệp trong Cloud Storage và gọi DeepSeek.', 'React connects to NestJS on Cloud Run. The backend reads university course outlines, stores data in Supabase and files in Cloud Storage, and calls DeepSeek.')}"></div>
+ <div class="row"><span>${tr('Nét liền biểu diễn chiều truyền dữ liệu. Nét đứt biểu diễn quá trình triển khai.', 'Solid arrows show data flow. The dashed arrow shows deployment.')}</span>
+ <div class="downloads"><a href="architecture${english ? '-en' : ''}.svg" target="_blank">${tr('Mở SVG', 'Open SVG')} ↗</a> · <a href="architecture${english ? '-en' : ''}.svg" download>${tr('Tải SVG', 'Download SVG')} ↓</a> · <a href="architecture${english ? '-en' : ''}.pdf" download>${tr('Tải PDF', 'Download PDF')} ↓</a></div></div>
  </article>
  <div class="study">
- <article><small>01 / TỪ ĐỀ CƯƠNG ĐẾN LỚP HỌC</small>
- <h2>Vì sao UniPrep có hai cơ sở dữ liệu?</h2>
- <p>Khi giảng viên tìm một môn theo mã, backend tra cứu danh mục và đề cương trong cơ sở dữ liệu PostgreSQL <code>bk_uni</code>. Nguồn này đại diện cho hệ thống của phòng đào tạo. UniPrep chỉ có quyền đọc nên việc chỉnh sửa khóa học trên ứng dụng không làm thay đổi đề cương gốc.</p>
- <p>Khi giảng viên mở lớp từ đề cương, UniPrep lưu khóa học và mã tham chiếu vào cơ sở dữ liệu ứng dụng trên Supabase. Dữ liệu ghi danh, tiến độ, bài kiểm tra, điểm số và kết quả cảnh báo cũng được lưu tại đây. Nhờ vậy, các lớp cùng tham chiếu một môn vẫn có thể tổ chức dạy học riêng.</p>
- <small>02 / LƯU TRỮ TỆP</small>
- <h2>Điều gì xảy ra khi giảng viên tải lên một bài giảng?</h2>
- <p>NestJS ghi tệp vào thư mục <code>/app/uploads</code> được gắn với bucket Google Cloud Storage. Cơ sở dữ liệu UniPrep lưu tên, loại tệp, khóa lưu trữ và đường dẫn truy cập học liệu. Khi mở bài, trình duyệt dùng đường dẫn do ứng dụng cung cấp để tải nội dung.</p>
- <p>Bucket cũng chứa tệp bài nộp của học viên. Khi có yêu cầu tải bài nộp, backend kiểm tra quyền truy cập rồi đọc tệp theo khóa lưu trữ. Bucket không mở công khai.</p>
- <small>03 / XỬ LÝ VÀ TRIỂN KHAI</small>
- <h2>Thành phần nào chạy ở đâu?</h2>
- <p>GitHub Actions đóng gói bản build React và máy chủ NestJS vào cùng một Docker image rồi triển khai lên Cloud Run. Khi người dùng truy cập UniPrep, NestJS trả về các tệp giao diện. Trình duyệt chạy React và gọi API qua HTTPS.</p>
- <p>Bộ giải <code>clingo-wasm</code> chạy trong tiến trình Node.js của backend để suy luận từ các luật và lập kế hoạch hỗ trợ. Với trợ giảng AI, backend quản lý hội thoại, tra cứu học liệu và gọi API DeepSeek để tạo câu trả lời.</p>
- <div class="row"><a href="#database">Xem mô hình dữ liệu →</a><a href="#evaluation">Cách tính nguy cơ →</a></div></article></div>`;
+ <article><small>${tr('01 / TỪ ĐỀ CƯƠNG ĐẾN LỚP HỌC', '01 / FROM COURSE OUTLINE TO CLASSROOM')}</small>
+ <h2>${tr('Vì sao UniPrep có hai cơ sở dữ liệu?', 'Why does UniPrep use two databases?')}</h2>
+ <p>${tr('Khi giảng viên tìm một môn theo mã, backend tra cứu danh mục và đề cương trong cơ sở dữ liệu PostgreSQL <code>bk_uni</code>. Nguồn này đại diện cho hệ thống của phòng đào tạo. UniPrep chỉ có quyền đọc nên việc chỉnh sửa khóa học trên ứng dụng không làm thay đổi đề cương gốc.', 'When an instructor searches by course code, the backend reads the catalog and course outlines from <code>bk_uni</code>, the PostgreSQL database representing the academic affairs office. UniPrep has read-only access, so editing a class leaves the original outline intact.')}</p>
+ <p>${tr('Khi giảng viên mở lớp từ đề cương, UniPrep lưu khóa học và mã tham chiếu vào cơ sở dữ liệu ứng dụng trên Supabase. Dữ liệu ghi danh, tiến độ, bài kiểm tra, điểm số và kết quả cảnh báo cũng được lưu tại đây. Nhờ vậy, các lớp cùng tham chiếu một môn vẫn có thể tổ chức dạy học riêng.', 'When an instructor creates a course from an outline, UniPrep saves the course and its catalog reference in Supabase. The application database also stores enrollments, progress, quizzes, grades and alerts. Classes can share an outline while running independently.')}</p>
+ <small>${tr('02 / LƯU TRỮ TỆP', '02 / FILE STORAGE')}</small>
+ <h2>${tr('Điều gì xảy ra khi giảng viên tải lên một bài giảng?', 'What happens when an instructor uploads a lesson?')}</h2>
+ <p>${tr('NestJS ghi tệp vào thư mục <code>/app/uploads</code> được gắn với bucket Google Cloud Storage. Cơ sở dữ liệu UniPrep lưu tên, loại tệp, khóa lưu trữ và đường dẫn truy cập học liệu. Khi mở bài, trình duyệt dùng đường dẫn do ứng dụng cung cấp để tải nội dung.', 'NestJS writes the file to <code>/app/uploads</code>, a directory backed by a Google Cloud Storage bucket. UniPrep stores the file name, type, storage key and resource URL in the application database. The browser loads the material from the URL supplied by UniPrep.')}</p>
+ <p>${tr('Bucket cũng chứa tệp bài nộp của học viên. Khi có yêu cầu tải bài nộp, backend kiểm tra quyền truy cập rồi đọc tệp theo khóa lưu trữ. Bucket không mở công khai.', 'The private bucket also holds student submissions. Before serving a submission, the backend verifies access and retrieves the file by its storage key.')}</p>
+ <small>${tr('03 / XỬ LÝ VÀ TRIỂN KHAI', '03 / PROCESSING AND DEPLOYMENT')}</small>
+ <h2>${tr('Thành phần nào chạy ở đâu?', 'Where does each component run?')}</h2>
+ <p>${tr('GitHub Actions đóng gói bản build React và máy chủ NestJS vào cùng một Docker image rồi triển khai lên Cloud Run. Khi người dùng truy cập UniPrep, NestJS trả về các tệp giao diện. Trình duyệt chạy React và gọi API qua HTTPS.', 'GitHub Actions packages the React build and the NestJS server in a single Docker image and deploys it to Cloud Run. NestJS serves the frontend files. React runs in the browser and calls the API over HTTPS.')}</p>
+ <p>${tr('Bộ giải <code>clingo-wasm</code> chạy trong tiến trình Node.js của backend để suy luận từ các luật và lập kế hoạch hỗ trợ. Với trợ giảng AI, backend quản lý hội thoại, tra cứu học liệu và gọi API DeepSeek để tạo câu trả lời.', 'The <code>clingo-wasm</code> solver runs in the Node.js backend to evaluate rules and plan interventions. The backend also manages tutoring sessions, retrieves learning materials and calls the DeepSeek API to generate responses.')}</p>
+ <div class="row"><a href="#database">${tr('Xem mô hình dữ liệu', 'Explore the data model')} →</a><a href="#evaluation">${tr('Cách tính nguy cơ', 'How risk scores work')} →</a></div></article></div>`;
 			if (id === 'database')
 				body =
-					'<p>ERD Chen · Hình chữ nhật là thực thể, hình thoi là quan hệ, oval là thuộc tính. Khóa chính được gạch chân. 1 và N biểu thị một và nhiều. Sơ đồ minh họa các quan hệ và thuộc tính chính.</p><article id="viewer"><div class="row"><select aria-label="Cụm dữ liệu"><option value="overview">Tổng quan UniPrep</option>' +
+					`<div class="row db-jump"><strong>${tr('Sơ đồ thực thể và quan hệ', 'Entity–relationship diagrams')}</strong><a href="#explorer">${tr('Tra cứu cấu trúc dữ liệu', 'Database Explorer')} ↓</a></div><p>${tr('ERD Chen · Hình chữ nhật là thực thể, hình thoi là quan hệ, oval là thuộc tính. Khóa chính được gạch chân. 1 và N biểu thị một và nhiều. Sơ đồ minh họa các quan hệ và thuộc tính chính.', 'Chen notation uses rectangles for entities, diamonds for relationships and ovals for attributes. Primary keys are underlined. 1 and N mean one and many. The diagrams show selected relationships and attributes.')}</p><article id="viewer"><div class="row"><select aria-label="${tr('Cụm dữ liệu', 'Data group')}"><option value="overview">${tr('Tổng quan UniPrep', 'UniPrep overview')}</option>` +
 					groups
-						.map(([g], i) => '<option value="' + i + '">' + g + '</option>')
+						.map((g, i) => '<option value="' + i + '">' + g + '</option>')
 						.join('') +
-					'</select><div><button id="minus" aria-label="Thu nhỏ">−</button> <button id="fit">Vừa khung</button> <button id="plus" aria-label="Phóng to">+</button> <button id="full">Toàn màn hình</button></div></div><div id="canvas"><img alt="Sơ đồ Chen" draggable="false"></div><div class="row"><a id="svg" target="_blank">Mở SVG ↗</a><a id="draw" download>Tải Draw.io ↓</a></div></article><details><summary>Tra cứu quan hệ theo tài liệu thiết kế</summary><p>Danh sách theo bản b22d9a3, có thể khác schema hiện hành. || là một, o{ là không hoặc nhiều. Chọn cụm ở trên để giới hạn kết quả.</p><input aria-label="Tên bảng" placeholder="Tìm tên bảng"><section></section></details>' +
+					`</select><div><button id="minus" aria-label="${tr('Thu nhỏ', 'Zoom out')}">−</button> <button id="fit">${tr('Vừa khung', 'Fit to view')}</button> <button id="plus" aria-label="${tr('Phóng to', 'Zoom in')}">+</button> <button id="full">${tr('Toàn màn hình', 'Fullscreen')}</button></div></div><div id="canvas"><img alt="${tr('Sơ đồ Chen', 'Chen entity–relationship diagram')}" draggable="false"></div><div class="row"><a id="svg" target="_blank">${tr('Mở SVG', 'Open SVG')} ↗</a><a id="draw" download>${tr('Tải Draw.io', 'Download Draw.io')} ↓</a></div></article><div id="explorer"></div>` +
 					link(
 						repo + '/blob/b22d9a3/docs/02-specs/database-design.md',
-						'Tài liệu và ERD đầy đủ',
+						tr(
+							'Tài liệu và ERD đầy đủ',
+							'Full database design and diagrams (Vietnamese)',
+						),
 					);
 			if (id === 'testing') body = report();
 			if (id === 'evaluation') body = evaluationReport();
 			main.innerHTML =
-				'<small>ĐỒ ÁN TỔNG HỢP / NHÓM 16</small><h1>' +
-				(id === 'home' ? 'Hồ sơ đồ án UniPrep' : info[id][0]) +
+				'<small>' +
+				tr('ĐỒ ÁN TỔNG HỢP / NHÓM 16', 'CAPSTONE PROJECT / TEAM 16') +
+				'</small><h1>' +
+				(id === 'home'
+					? tr('Hồ sơ đồ án UniPrep', 'UniPrep project documentation')
+					: info[id][0]) +
 				'</h1>' +
 				body +
-				'<footer>UniPrep · 2026 &nbsp; / &nbsp; <a href="#home">Tổng quan</a></footer>';
+				'<footer>UniPrep · 2026 &nbsp; / &nbsp; <a href="#home">' +
+				pages.home +
+				'</a></footer>';
 			if (id === 'testing') bindReport();
 			const select = main.querySelector('select'),
 				out = main.querySelector('section');
@@ -367,8 +427,8 @@
 				full.hidden = !document.fullscreenEnabled;
 				document.onfullscreenchange = () =>
 					(full.textContent = document.fullscreenElement
-						? 'Thu gọn'
-						: 'Toàn màn hình');
+						? tr('Thu gọn', 'Exit fullscreen')
+						: tr('Toàn màn hình', 'Fullscreen'));
 				canvas.onpointerdown = (e) => {
 					if (e.pointerType === 'mouse') canvas.setPointerCapture(e.pointerId);
 				};
@@ -382,25 +442,12 @@
 				if (id === 'architecture') {
 					resize(1);
 				} else {
-					const input = main.querySelector('input');
+					databaseExplorer();
 					select.onchange = () => {
 						const base = 'erd/' + select.value;
 						img.src = main.querySelector('#svg').href = base + '.svg';
 						main.querySelector('#draw').href = base + '.drawio';
 						resize(1);
-						input.oninput();
-					};
-					input.oninput = () => {
-						out.innerHTML =
-							(select.value === 'overview'
-								? groups.flatMap((g) => g[1])
-								: groups[select.value][1]
-							)
-								.filter(([a, , b]) =>
-									(a + ' ' + b).includes(input.value.trim().toLowerCase()),
-								)
-								.map((r) => edge(...r))
-								.join('') || 'Không tìm thấy bảng trong cụm này.';
 					};
 					select.onchange();
 				}
@@ -411,17 +458,45 @@
 					document.getElementById('metric-note').textContent = metricNotes[i];
 					out.innerHTML = bars(
 						[
-							['ASP + logistic · từ mức trung bình', 0.76, 0.594, 0.746, 0.661],
-							['ASP + logistic · chỉ mức cao', null, 0.838, 0.384, 0.526],
-							['ASP thuần', 0.715, 0.493, 0.863, 0.628],
-							['Logistic · 12 đặc trưng liên tục', 0.796, 0.59, 0.792, 0.677],
+							[
+								tr(
+									'ASP + logistic · từ mức trung bình',
+									'ASP + logistic \u00b7 medium and above',
+								),
+								0.76,
+								0.594,
+								0.746,
+								0.661,
+							],
+							[
+								tr(
+									'ASP + logistic · chỉ mức cao',
+									'ASP + logistic \u00b7 high only',
+								),
+								null,
+								0.838,
+								0.384,
+								0.526,
+							],
+							[tr('ASP thuần', 'ASP rules only'), 0.715, 0.493, 0.863, 0.628],
+							[
+								tr(
+									'Logistic · 12 đặc trưng liên tục',
+									'Logistic regression \u00b7 12 continuous features',
+								),
+								0.796,
+								0.59,
+								0.792,
+								0.677,
+							],
 						].map((r) => [r[0], r[i + 1]]),
 						i,
 					);
 				};
 				select.onchange();
 			}
-			scrollTo(0, 0);
+			if (jumpToExplorer) document.getElementById('explorer').scrollIntoView();
+			else scrollTo(0, 0);
 		}
 		window.onhashchange = render;
 		render();

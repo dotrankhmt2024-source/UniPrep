@@ -1,86 +1,10 @@
 const snapshot = {
 	groups: [
-		[
-			'Identity & Access',
-			[
-				['users', '||--o{', 'refresh_tokens'],
-				['users', '||--o{', 'password_reset_tokens'],
-				['users', '||--o{', 'audit_logs'],
-			],
-		],
-		[
-			'Course & Content',
-			[
-				['users', '||--o{', 'courses'],
-				['categories', '||--o{', 'categories'],
-				['categories', '||--o{', 'courses'],
-				['courses', '||--o{', 'course_instructors'],
-				['users', '||--o{', 'course_instructors'],
-				['courses', '||--o{', 'cohorts'],
-				['cohorts', '||--o{', 'course_instructors'],
-				['courses', '||--o{', 'course_prerequisites'],
-				['courses', '||--o{', 'course_sections'],
-				['course_sections', '||--o{', 'lessons'],
-				['courses', '||--o{', 'lessons'],
-				['lessons', '||--o{', 'lesson_materials'],
-			],
-		],
-		[
-			'Learning & Assessment',
-			[
-				['users', '||--o{', 'enrollments'],
-				['courses', '||--o{', 'enrollments'],
-				['cohorts', '||--o{', 'enrollments'],
-				['enrollments', '||--o{', 'lesson_progress'],
-				['lessons', '||--o{', 'lesson_progress'],
-				['courses', '||--o{', 'quizzes'],
-				['lessons', '||--o{', 'quizzes'],
-				['quizzes', '||--o{', 'quiz_questions'],
-				['quiz_questions', '||--o{', 'quiz_options'],
-				['quizzes', '||--o{', 'submissions'],
-				['users', '||--o{', 'submissions'],
-				['enrollments', '||--o{', 'submissions'],
-				['submissions', '||--o{', 'submission_answers'],
-				['quiz_questions', '||--o{', 'submission_answers'],
-				['courses', '||--o{', 'discussion_threads'],
-				['lessons', '||--o{', 'discussion_threads'],
-				['users', '||--o{', 'discussion_threads'],
-				['discussion_threads', '||--o{', 'discussion_posts'],
-				['discussion_posts', '||--o{', 'discussion_posts'],
-				['users', '||--o{', 'content_reports'],
-			],
-		],
-		[
-			'Analytics & AI',
-			[
-				['users', '||--o{', 'learning_events'],
-				['courses', '||--o{', 'learning_events'],
-				['lessons', '||--o{', 'learning_events'],
-				['quizzes', '||--o{', 'learning_events'],
-				['enrollments', '||--o{', 'learning_events'],
-				['model_versions', '||--o{', 'risk_predictions'],
-				['users', '||--o{', 'risk_predictions'],
-				['courses', '||--o{', 'risk_predictions'],
-				['risk_predictions', '||--o{', 'risk_feature_contributions'],
-				['ai_jobs', '||--o{', 'risk_predictions'],
-				['model_versions', '||--o{', 'ai_jobs'],
-				['users', '||--o{', 'daily_learning_stats'],
-				['courses', '||--o{', 'course_analytics_snapshots'],
-			],
-		],
-		[
-			'Ops & Audit',
-			[
-				['users', '||--o{', 'interventions'],
-				['courses', '||--o{', 'interventions'],
-				['risk_predictions', '||--o{', 'interventions'],
-				['enrollments', '||--o{', 'interventions'],
-				['users', '||--o{', 'notifications'],
-				['users', '||--o{', 'alert_settings'],
-				['courses', '||--o{', 'alert_settings'],
-				['users', '||--o{', 'audit_logs'],
-			],
-		],
+		tr('Tài khoản', 'Identity & Access'),
+		tr('Khóa học và học liệu', 'Course & Content'),
+		tr('Học tập và đánh giá', 'Learning & Assessment'),
+		tr('Phân tích và AI', 'Analytics & AI'),
+		tr('Vận hành và nhật ký', 'Ops & Audit'),
 	],
 	suites: [
 		[
@@ -157,7 +81,10 @@ const snapshot = {
 			'asp-evaluator.service.spec.ts',
 			[
 				[
-					'AspEvaluatorService parses "dưới 50% hoặc trễ hạn" into progress and overdue criteria',
+					tr(
+						'AspEvaluatorService parses "dưới 50% hoặc trễ hạn" into progress and overdue criteria',
+						'AspEvaluatorService parses "below 50% or overdue" into progress and overdue criteria',
+					),
 					'passed',
 					1,
 				],
@@ -177,24 +104,61 @@ const snapshot = {
 			'catalog.service.spec.ts',
 			[
 				[
-					'CatalogService không truyền version thì lấy bản hiện hành, và cache đề cương',
+					tr(
+						'CatalogService không truyền version thì lấy bản hiện hành, và cache đề cương',
+						'CatalogService defaults to the current version and caches the course outline',
+					),
 					'passed',
 					2,
 				],
-				['CatalogService TTL = 0 thì luôn đọc lại nguồn', 'passed', 0],
 				[
-					'CatalogService báo 400 với mã môn/phiên bản sai và 404 khi không có',
-					'passed',
-					1,
-				],
-				['CatalogService tra kỹ năng theo khoá', 'passed', 2],
-				[
-					'CatalogService gom các phiên bản thành một dòng mỗi môn và trả tổng số môn',
+					tr(
+						'CatalogService TTL = 0 thì luôn đọc lại nguồn',
+						'CatalogService reads the source on every request when TTL is zero',
+					),
 					'passed',
 					0,
 				],
-				['TtlCache hết hạn thì tải lại, lỗi thì không bị cache', 'passed', 4],
-				['TtlCache giới hạn số mục, bỏ mục cũ nhất', 'passed', 0],
+				[
+					tr(
+						'CatalogService báo 400 với mã môn/phiên bản sai và 404 khi không có',
+						'CatalogService returns 400 for an invalid code or version and 404 for a missing course',
+					),
+					'passed',
+					1,
+				],
+				[
+					tr(
+						'CatalogService tra kỹ năng theo khoá',
+						'CatalogService looks up course skills',
+					),
+					'passed',
+					2,
+				],
+				[
+					tr(
+						'CatalogService gom các phiên bản thành một dòng mỗi môn và trả tổng số môn',
+						'CatalogService groups versions by course and returns the total course count',
+					),
+					'passed',
+					0,
+				],
+				[
+					tr(
+						'TtlCache hết hạn thì tải lại, lỗi thì không bị cache',
+						'TtlCache reloads expired entries and skips failed requests',
+					),
+					'passed',
+					4,
+				],
+				[
+					tr(
+						'TtlCache giới hạn số mục, bỏ mục cũ nhất',
+						'TtlCache evicts the oldest entry when full',
+					),
+					'passed',
+					0,
+				],
 			],
 		],
 		[
@@ -246,57 +210,90 @@ const snapshot = {
 			'skill-graph.builder.spec.ts',
 			[
 				[
-					'parseSessionText đọc chương có mục đánh số và bỏ khối thí nghiệm (định dạng CO1023)',
+					tr(
+						'parseSessionText đọc chương có mục đánh số và bỏ khối thí nghiệm (định dạng CO1023)',
+						'parseSessionText reads numbered sections and skips labs (CO1023)',
+					),
 					'passed',
 					1,
 				],
 				[
-					'parseSessionText bỏ dòng "Kiểm tra giữa kỳ" đứng trước chương',
+					tr(
+						'parseSessionText bỏ dòng "Kiểm tra giữa kỳ" đứng trước chương',
+						'parseSessionText ignores the midterm heading before a chapter',
+					),
 					'passed',
 					0,
 				],
 				[
-					'parseSessionText giữ mục con "++" và bỏ mục nhóm, bỏ "Bài tập" (định dạng CO2003)',
+					tr(
+						'parseSessionText giữ mục con "++" và bỏ mục nhóm, bỏ "Bài tập" (định dạng CO2003)',
+						'parseSessionText keeps ++ subtopics and skips group headings and exercises (CO2003)',
+					),
 					'passed',
 					0,
 				],
 				[
-					'parseSessionText dòng thường sau các gạch đầu dòng mở chủ đề mới (định dạng CO2017)',
+					tr(
+						'parseSessionText dòng thường sau các gạch đầu dòng mở chủ đề mới (định dạng CO2017)',
+						'parseSessionText starts a new topic after a bulleted list (CO2017)',
+					),
 					'passed',
 					0,
 				],
 				[
-					'parseSessionText buổi chỉ có ôn tập không sinh chủ đề nào',
+					tr(
+						'parseSessionText buổi chỉ có ôn tập không sinh chủ đề nào',
+						'parseSessionText creates no topics for review-only sessions',
+					),
 					'passed',
 					1,
 				],
 				[
-					'parseSessionText loại mục trùng tên và bỏ dấu câu thừa cuối dòng',
+					tr(
+						'parseSessionText loại mục trùng tên và bỏ dấu câu thừa cuối dòng',
+						'parseSessionText removes duplicate titles and trailing punctuation',
+					),
 					'passed',
 					0,
 				],
 				[
-					'buildSkillGraph đánh khoá chủ đề/kỹ năng theo thứ tự buổi học, gắn chuẩn đầu ra',
+					tr(
+						'buildSkillGraph đánh khoá chủ đề/kỹ năng theo thứ tự buổi học, gắn chuẩn đầu ra',
+						'buildSkillGraph assigns topic and skill keys in session order and maps learning outcomes',
+					),
 					'passed',
 					1,
 				],
 				[
-					'buildSkillGraph nối chủ đề theo thứ tự và nối môn tiên quyết (trừ song hành) vào chủ đề đầu',
+					tr(
+						'buildSkillGraph nối chủ đề theo thứ tự và nối môn tiên quyết (trừ song hành) vào chủ đề đầu',
+						'buildSkillGraph links topics in order and connects prerequisites to the first topic, excluding corequisites',
+					),
 					'passed',
 					1,
 				],
 				[
-					'buildSkillGraph lấy trọng số và hình thức thi, bỏ trọng số null',
+					tr(
+						'buildSkillGraph lấy trọng số và hình thức thi, bỏ trọng số null',
+						'buildSkillGraph reads exam formats and weights, ignoring null weights',
+					),
 					'passed',
 					0,
 				],
 				[
-					'buildSkillGraph dùng tiếng Anh khi được yêu cầu, rơi về tiếng Việt nếu thiếu',
+					tr(
+						'buildSkillGraph dùng tiếng Anh khi được yêu cầu, rơi về tiếng Việt nếu thiếu',
+						'buildSkillGraph uses English when requested and falls back to Vietnamese',
+					),
 					'passed',
 					1,
 				],
 				[
-					'buildSkillGraph đề cương không có buổi học vẫn trả đồ thị rỗng hợp lệ',
+					tr(
+						'buildSkillGraph đề cương không có buổi học vẫn trả đồ thị rỗng hợp lệ',
+						'buildSkillGraph returns a valid empty graph for an outline without sessions',
+					),
 					'passed',
 					0,
 				],
@@ -381,17 +378,26 @@ const snapshot = {
 			'generated-question.parser.spec.ts',
 			[
 				[
-					'parseGeneratedQuestions giữ câu đúng luật, bỏ câu sai luật',
+					tr(
+						'parseGeneratedQuestions giữ câu đúng luật, bỏ câu sai luật',
+						'parseGeneratedQuestions keeps valid questions and discards invalid ones',
+					),
 					'passed',
 					1,
 				],
 				[
-					'parseGeneratedQuestions nhận mảng trần, bỏ rào ```json và giới hạn số câu',
+					tr(
+						'parseGeneratedQuestions nhận mảng trần, bỏ rào ```json và giới hạn số câu',
+						'parseGeneratedQuestions accepts bare arrays, strips JSON fences and limits question count',
+					),
 					'passed',
 					0,
 				],
 				[
-					'parseGeneratedQuestions JSON hỏng hoặc rỗng trả mảng rỗng',
+					tr(
+						'parseGeneratedQuestions JSON hỏng hoặc rỗng trả mảng rỗng',
+						'parseGeneratedQuestions returns an empty array for invalid or empty JSON',
+					),
 					'passed',
 					0,
 				],
@@ -400,15 +406,35 @@ const snapshot = {
 		[
 			'catalog-ref.spec.ts',
 			[
-				['catalog-ref dựng và tách khoá kỹ năng', 'passed', 0],
-				['catalog-ref từ chối khoá sai định dạng', 'passed', 0],
 				[
-					'catalog-ref so sánh phiên bản theo số, không theo chuỗi',
+					tr(
+						'catalog-ref dựng và tách khoá kỹ năng',
+						'catalog-ref builds and parses skill keys',
+					),
 					'passed',
 					0,
 				],
 				[
-					'catalog-ref chọn bản hiện hành theo học kỳ áp dụng rồi tới số phiên bản',
+					tr(
+						'catalog-ref từ chối khoá sai định dạng',
+						'catalog-ref rejects malformed keys',
+					),
+					'passed',
+					0,
+				],
+				[
+					tr(
+						'catalog-ref so sánh phiên bản theo số, không theo chuỗi',
+						'catalog-ref compares versions numerically',
+					),
+					'passed',
+					0,
+				],
+				[
+					tr(
+						'catalog-ref chọn bản hiện hành theo học kỳ áp dụng rồi tới số phiên bản',
+						'catalog-ref selects the current version by effective semester and version number',
+					),
 					'passed',
 					1,
 				],

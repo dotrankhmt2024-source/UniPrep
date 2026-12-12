@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="830" viewBox="0 0 1280 830" role="img" aria-labelledby="title desc">
+<title id="title">UniPrep · System architecture</title>
+<desc id="desc">React runs in the browser and connects to NestJS on Cloud Run. The server reads the university catalog, stores application data in Supabase and files in Cloud Storage, calls DeepSeek, and runs clingo inside Node.js.</desc>
+<defs>
+  <marker id="tip" viewBox="0 0 12 12" markerWidth="6" markerHeight="6" refX="11" refY="6" orient="auto-start-reverse"><path d="M0 0 12 6 0 12 3 6Z" fill="#243e61"/></marker>
+  <style>
+    text{font-family:'Segoe UI',Arial,sans-serif;text-anchor:middle;fill:#182f4d;font-size:19px}
+    .label{font-size:16px;font-weight:700;letter-spacing:1.6px;fill:#32588e}
+    .head{font-size:25px;font-weight:700}
+    .sub{fill:#425a76;font-size:18px}
+    .wire{fill:none;stroke:#243e61;stroke-width:2.3;marker-end:url(#tip)}
+    .both{marker-start:url(#tip)}
+    .frame{fill:#f6f9fd;stroke:#56749b;stroke-width:2}
+    .line{stroke:#b1c4d9;stroke-width:1.6;fill:none}
+    .db{fill:#edf4ff;stroke:#335d9a;stroke-width:2.3}
+    .tag{font-weight:600;font-size:18px}
+  </style>
+</defs>
+<rect width="1280" height="830" fill="white"/>
+<!-- Browser client -->
+<rect class="frame" x="30" y="20" width="904" height="152" rx="8"/>
+<path class="line" d="M84 20V172"/>
+<text class="label" transform="translate(63 96) rotate(-90)">CLIENT</text>
+<g transform="translate(121 51)" fill="white" stroke="#335d9a" stroke-width="2.5">
+ <rect width="137" height="92" rx="6"/><path d="M0 23H137M18 41H49V77H18ZM62 43H118M62 59H118M62 75H97"/>
+ <path d="M12 12h5m6 0h5m6 0h5" stroke-width="5"/>
+</g>
+<text class="head" x="586" y="70">Frontend · React + TypeScript</text>
+<text x="586" y="103">Students · Instructors · Administrators</text>
+<text class="sub" x="586" y="134">Single-page application running in the browser</text>
+<!-- Deployment -->
+<rect x="996" y="20" width="254" height="152" rx="8" fill="#f4f4f6" stroke="#697991" stroke-width="2"/>
+<text class="label" x="1123" y="55">DEPLOYMENT</text>
+<text class="head" x="1123" y="93">GitHub Actions</text>
+<text class="sub" x="1123" y="126">Build React + NestJS</text>
+<path class="wire" stroke-dasharray="7 5" d="M1123 172V276H870V316"/>
+<text class="tag" x="1102" y="217" style="text-anchor:end">Docker image</text>
+<text class="sub" x="1102" y="242" style="text-anchor:end">Cloud Run</text>
+<!-- HTTP -->
+<path class="wire" d="M223 172V316"/>
+<text class="tag" x="352" y="233">REST API · HTTPS</text>
+<text class="sub" x="352" y="259">JSON and file uploads</text>
+<path class="wire" d="M719 316V172"/>
+<text class="tag" x="594" y="233">HTTPS responses</text>
+<text class="sub" x="594" y="259">HTML, JS, JSON, files</text>
+<!-- Application boundary -->
+<rect class="frame" x="30" y="317" width="904" height="218" rx="8"/>
+<path class="line" d="M84 317V535M104 391H913M373 407V515M654 407V515"/>
+<text class="label" transform="translate(63 426) rotate(-90)">SERVER</text>
+<text class="head" x="509" y="363">Backend · NestJS on Google Cloud Run</text>
+<text class="tag" x="238" y="435">Learning management</text>
+<text class="sub" x="238" y="467">Accounts and courses</text>
+<text class="sub" x="238" y="494">Lessons, submissions, grades</text>
+<text class="tag" x="514" y="435">Early warning</text>
+<text class="sub" x="514" y="467">ASP rules · clingo-wasm</text>
+<text class="sub" x="514" y="494">Risk scoring and planning</text>
+<text class="tag" x="789" y="435">AI tutor</text>
+<text class="sub" x="789" y="467">Course material retrieval</text>
+<text class="sub" x="789" y="494">Conversation history</text>
+<!-- External model -->
+<rect x="1052" y="343" width="198" height="166" rx="8" fill="#f4f4f6" stroke="#697991" stroke-width="2"/>
+<text class="label" x="1151" y="384">EXTERNAL API</text>
+<text class="head" x="1151" y="430">DeepSeek</text>
+<text class="sub" x="1151" y="466">Language model</text>
+<path class="wire both" d="M935 426H1051"/>
+<text class="tag" x="993" y="407">HTTPS</text>
+<text class="sub" x="993" y="456">JSON</text>
+<!-- Data access -->
+<path class="wire" d="M212 653V536"/>
+<text class="tag" x="196" y="585" style="text-anchor:end">Read only</text>
+<text class="sub" x="196" y="611" style="text-anchor:end">SQL · pg</text>
+<path class="wire both" d="M638 536V653"/>
+<text class="tag" x="620" y="585" style="text-anchor:end">Read and write</text>
+<text class="sub" x="620" y="611" style="text-anchor:end">SQL · TypeORM</text>
+<path class="wire both" d="M845 536V597H1064V650"/>
+<text class="tag" x="966" y="579">File access</text>
+<text class="sub" x="945" y="624">/app/uploads</text>
+<!-- Independent PostgreSQL stores -->
+<g class="db">
+ <path d="M30 676V785a182 23 0 0 0 364 0V676Z"/><ellipse cx="212" cy="676" rx="182" ry="23"/>
+ <path d="M440 676V785a198 23 0 0 0 396 0V676Z"/><ellipse cx="638" cy="676" rx="198" ry="23"/>
+</g>
+<text class="head" x="212" y="730">Academic affairs</text>
+<text class="sub" x="212" y="758">PostgreSQL · bk_uni</text>
+<text class="sub" x="212" y="784">Course catalog and outlines</text>
+<text class="head" x="638" y="730">UniPrep</text>
+<text class="sub" x="638" y="758">PostgreSQL · Supabase</text>
+<text class="sub" x="638" y="784">Learning data, URLs and file keys</text>
+<!-- Object storage -->
+<g stroke="#247a77" stroke-width="2.3" fill="#e8f7f4">
+ <path d="M878 674 903 785Q1064 830 1225 785L1250 674Z"/><ellipse cx="1064" cy="674" rx="186" ry="22"/>
+</g>
+<text class="head" x="1064" y="727">Cloud Storage</text>
+<text class="sub" x="1064" y="755">Private bucket</text>
+<text class="sub" x="1064" y="782">Materials and submissions</text>
+</svg>
