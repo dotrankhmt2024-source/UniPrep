@@ -359,3 +359,38 @@ main:has(.study) {
 		font-size: 11pt;
 	}
 }
+.architecture .row span {
+	font-size: 14px;
+	color: #485973;
+}
+.architecture .downloads {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	font-size: 14px;
+}
+.architecture:fullscreen {
+	--fit-height: 80vh;
+}
+.architecture #canvas {
+	max-height: var(--fit-height, 74vh);
+}
+.architecture .controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+@media print {
+	.architecture .controls,
+	.architecture .downloads {
+		display: none;
+	}
+	.architecture #canvas {
+		max-height: none;
+		overflow: visible;
+	}
+	.architecture #canvas img {
+		width: 100% !important;
+		max-height: none !important;
+	}
+}

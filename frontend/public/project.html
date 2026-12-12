@@ -298,20 +298,27 @@
 						),
 					);
 			if (id === 'architecture')
-				body =
-					card(
-						'Triển khai trên Google Cloud',
-						edge('React + Vite', '⇄ HTTPS ⇄', 'Cloud Run · NestJS') +
-							'<p>GitHub Actions triển khai khi nhánh main thay đổi mã ứng dụng. NestJS phục vụ cả bản build React và API trong cùng container.</p>' +
-							edge('NestJS', 'TypeORM →', 'Supabase · PostgreSQL') +
-							edge('NestJS', 'uploads →', 'Cloud Storage') +
-							edge('AI Tutor', '⇄ API ⇄', 'DeepSeek') +
-							'Trợ giảng dùng công cụ tra cứu nội dung học phần. Hệ thống lưu phiên hỏi đáp và các bước gọi công cụ.',
-					) +
-					card(
-						'Luồng cảnh báo sớm',
-						'<ol><li>Ghi nhận hoạt động học, tiến độ và kết quả bài tập.</li><li>clingo-wasm chạy luật ASP để xác định tín hiệu rủi ro.</li><li>Mô hình logistic tổng hợp tín hiệu thành điểm nguy cơ.</li><li>ASP đề xuất đối tượng và hành động theo khả năng hỗ trợ của giảng viên.</li><li>Giảng viên duyệt, gửi thông báo và theo dõi thay đổi.</li></ol><a href="#evaluation">Xem kết quả thực nghiệm →</a>',
-					);
+				body = `<article id="viewer" class="architecture">
+ <div class="row"><small>HÌNH 01 · KIẾN TRÚC TỔNG THỂ</small>
+ <div class="controls"><button id="minus" aria-label="Thu nhỏ">−</button> <button id="fit">Vừa khung</button> <button id="plus" aria-label="Phóng to">+</button> <button id="full">Toàn màn hình</button></div></div>
+ <div id="canvas"><img src="architecture.svg" draggable="false" alt="React kết nối với NestJS trên Cloud Run. Backend đọc đề cương từ phòng đào tạo, lưu dữ liệu trên Supabase, đọc ghi tệp trong Cloud Storage và gọi DeepSeek."></div>
+ <div class="row"><span>Nét liền biểu diễn chiều truyền dữ liệu. Nét đứt biểu diễn quá trình triển khai.</span>
+ <div class="downloads"><a href="architecture.svg" target="_blank">Mở SVG ↗</a> · <a href="architecture.svg" download>Tải SVG ↓</a> · <a href="architecture.pdf" download>Tải PDF ↓</a></div></div>
+ </article>
+ <div class="study">
+ <article><small>01 / TỪ ĐỀ CƯƠNG ĐẾN LỚP HỌC</small>
+ <h2>Vì sao UniPrep có hai cơ sở dữ liệu?</h2>
+ <p>Khi giảng viên tìm một môn theo mã, backend tra cứu danh mục và đề cương trong cơ sở dữ liệu PostgreSQL <code>bk_uni</code>. Nguồn này đại diện cho hệ thống của phòng đào tạo. UniPrep chỉ có quyền đọc nên việc chỉnh sửa khóa học trên ứng dụng không làm thay đổi đề cương gốc.</p>
+ <p>Khi giảng viên mở lớp từ đề cương, UniPrep lưu khóa học và mã tham chiếu vào cơ sở dữ liệu ứng dụng trên Supabase. Dữ liệu ghi danh, tiến độ, bài kiểm tra, điểm số và kết quả cảnh báo cũng được lưu tại đây. Nhờ vậy, các lớp cùng tham chiếu một môn vẫn có thể tổ chức dạy học riêng.</p>
+ <small>02 / LƯU TRỮ TỆP</small>
+ <h2>Điều gì xảy ra khi giảng viên tải lên một bài giảng?</h2>
+ <p>NestJS ghi tệp vào thư mục <code>/app/uploads</code> được gắn với bucket Google Cloud Storage. Cơ sở dữ liệu UniPrep lưu tên, loại tệp, khóa lưu trữ và đường dẫn truy cập học liệu. Khi mở bài, trình duyệt dùng đường dẫn do ứng dụng cung cấp để tải nội dung.</p>
+ <p>Bucket cũng chứa tệp bài nộp của học viên. Khi có yêu cầu tải bài nộp, backend kiểm tra quyền truy cập rồi đọc tệp theo khóa lưu trữ. Bucket không mở công khai.</p>
+ <small>03 / XỬ LÝ VÀ TRIỂN KHAI</small>
+ <h2>Thành phần nào chạy ở đâu?</h2>
+ <p>GitHub Actions đóng gói bản build React và máy chủ NestJS vào cùng một Docker image rồi triển khai lên Cloud Run. Khi người dùng truy cập UniPrep, NestJS trả về các tệp giao diện. Trình duyệt chạy React và gọi API qua HTTPS.</p>
+ <p>Bộ giải <code>clingo-wasm</code> chạy trong tiến trình Node.js của backend để suy luận từ các luật và lập kế hoạch hỗ trợ. Với trợ giảng AI, backend quản lý hội thoại, tra cứu học liệu và gọi API DeepSeek để tạo câu trả lời.</p>
+ <div class="row"><a href="#database">Xem mô hình dữ liệu →</a><a href="#evaluation">Cách tính nguy cơ →</a></div></article></div>`;
 			if (id === 'database')
 				body =
 					'<p>ERD Chen · Hình chữ nhật là thực thể, hình thoi là quan hệ, oval là thuộc tính. Khóa chính được gạch chân. 1 và N biểu thị một và nhiều. Sơ đồ minh họa các quan hệ và thuộc tính chính.</p><article id="viewer"><div class="row"><select aria-label="Cụm dữ liệu"><option value="overview">Tổng quan UniPrep</option>' +
@@ -334,15 +341,19 @@
 			if (id === 'testing') bindReport();
 			const select = main.querySelector('select'),
 				out = main.querySelector('section');
-			if (id === 'database') {
-				const input = main.querySelector('input');
+			if (id === 'architecture' || id === 'database') {
 				const canvas = main.querySelector('#canvas'),
 					img = canvas.querySelector('img');
 				let zoom = 1;
 				function resize(z) {
 					zoom = Math.max(1, Math.min(6, z));
 					img.style.width = zoom * 100 + '%';
-					img.style.maxHeight = zoom === 1 ? '68vh' : 'none';
+					img.style.maxHeight =
+						zoom === 1
+							? id === 'architecture'
+								? 'var(--fit-height, 74vh)'
+								: '68vh'
+							: 'none';
 					img.style.objectFit = 'contain';
 				}
 				main.querySelector('#plus').onclick = () => resize(zoom * 1.4);
@@ -368,26 +379,31 @@
 					)
 						canvas.scrollBy(-e.movementX, -e.movementY);
 				};
-				select.onchange = () => {
-					const base = 'erd/' + select.value;
-					img.src = main.querySelector('#svg').href = base + '.svg';
-					main.querySelector('#draw').href = base + '.drawio';
+				if (id === 'architecture') {
 					resize(1);
-					input.oninput();
-				};
-				input.oninput = () => {
-					out.innerHTML =
-						(select.value === 'overview'
-							? groups.flatMap((g) => g[1])
-							: groups[select.value][1]
-						)
-							.filter(([a, , b]) =>
-								(a + ' ' + b).includes(input.value.trim().toLowerCase()),
+				} else {
+					const input = main.querySelector('input');
+					select.onchange = () => {
+						const base = 'erd/' + select.value;
+						img.src = main.querySelector('#svg').href = base + '.svg';
+						main.querySelector('#draw').href = base + '.drawio';
+						resize(1);
+						input.oninput();
+					};
+					input.oninput = () => {
+						out.innerHTML =
+							(select.value === 'overview'
+								? groups.flatMap((g) => g[1])
+								: groups[select.value][1]
 							)
-							.map((r) => edge(...r))
-							.join('') || 'Không tìm thấy bảng trong cụm này.';
-				};
-				select.onchange();
+								.filter(([a, , b]) =>
+									(a + ' ' + b).includes(input.value.trim().toLowerCase()),
+								)
+								.map((r) => edge(...r))
+								.join('') || 'Không tìm thấy bảng trong cụm này.';
+					};
+					select.onchange();
+				}
 			}
 			if (id === 'evaluation') {
 				select.onchange = () => {
