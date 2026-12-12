@@ -189,8 +189,9 @@
 		}
 		#viewer:fullscreen #canvas {
 			max-height: 82vh;
-		}
-	</style>
+		}</style
+	><link rel="stylesheet" href="project.css" />
+	<script src="project-report.js"></script>
 	<header><nav></nav></header>
 	<main></main>
 	<script src="project-data.js"></script>
@@ -235,7 +236,7 @@
 					cases.length +
 					' bài Jest đạt · ' +
 					suites.length +
-					' bộ kiểm thử backend.',
+					' bộ backend và 7 luồng E2E đã ghi hình.',
 			],
 			evaluation: [
 				'Cảnh báo sớm',
@@ -321,52 +322,7 @@
 						repo + '/blob/b22d9a3/docs/02-specs/database-design.md',
 						'Tài liệu và ERD đầy đủ',
 					);
-			if (id === 'testing')
-				body =
-					grid([
-						card(
-							'Jest · Backend',
-							'<strong>' +
-								passed +
-								' / ' +
-								cases.length +
-								' đạt</strong><br>' +
-								suites.length +
-								' bộ · 12/12/2026 · b22d9a3',
-						),
-						card(
-							'E2E · Chưa chạy',
-							'Supertest và Playwright cần môi trường kiểm thử riêng. Chưa đo độ phủ mã nguồn.',
-						),
-					]) +
-					'<p>Chạy tại thư mục backend với <code>npm test -- --runInBand</code>. Mở từng bộ để xem kết quả.</p>' +
-					suites
-						.map(
-							([name, tests]) =>
-								'<details><summary>' +
-								name +
-								' · ' +
-								tests.length +
-								'</summary>' +
-								tests
-									.map(
-										([title, state, ms]) =>
-											'<p>' +
-											title.replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
-											'<br><strong>' +
-											state +
-											' · ' +
-											ms +
-											' ms</strong></p>',
-									)
-									.join('') +
-								'</details>',
-						)
-						.join('') +
-					link(
-						repo + '/blob/b22d9a3/testing_guild.md',
-						'Hướng dẫn kiểm thử thủ công',
-					);
+			if (id === 'testing') body = report();
 			if (id === 'evaluation')
 				body =
 					'<p>OULAD · Hiệu chỉnh trên 2013B và 2013J. Tập đánh giá 2014B và 2014J có 59.551 dòng theo từng mốc, 40,8% mang nhãn bỏ học hoặc không đạt.</p><article><h2>So sánh phương pháp</h2><select aria-label="Chỉ số"><option>AUC</option><option>Precision</option><option>Recall</option><option>F1</option></select><section style="margin-top:16px"></section>ASP kết hợp logistic đạt AUC 0,760, thấp hơn mức 0,796 của mô hình tham chiếu. Mỗi tín hiệu ASP có thể được giải thích bằng luật cụ thể. Chỉ cảnh báo mức cao nâng precision lên 83,8% nhưng recall giảm còn 38,4%.</article>' +
@@ -393,6 +349,7 @@
 				'</h1>' +
 				body +
 				'<footer>UniPrep · 2026 &nbsp; / &nbsp; <a href="#home">Tổng quan</a></footer>';
+			if (id === 'testing') bindReport();
 			const select = main.querySelector('select'),
 				out = main.querySelector('section');
 			if (id === 'database') {
