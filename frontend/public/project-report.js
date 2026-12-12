@@ -35,9 +35,12 @@ const flows = [
 		'Trong 15 người nhận dự kiến, hệ thống gửi cho 3 người, bỏ qua 12 và chặn 0.',
 	],
 ];
+const demoId = 'TE9Am1YDO70';
+const demoEmbed = 'https://www.youtube-nocookie.com/embed/' + demoId;
 function evidence(i) {
 	const [time, title, desc] = flows[i];
-	return `<figure><a href="evidence/c${i + 1}.jpg" target="_blank" aria-label="Phóng to ảnh ${title}"><img src="evidence/c${i + 1}.jpg" alt="${title}"><time>▶ ${time}</time></a><figcaption><small>${i < 3 ? 'HỌC VIÊN' : 'GIẢNG VIÊN'} · C0${i + 1}</small><h2>${title}</h2><p>${desc}</p><code>record-c${i + 1}.mjs</code></figcaption></figure>`;
+	const [minutes, seconds] = time.split(':').map(Number);
+	return `<figure><div class="shot"><a href="evidence/c${i + 1}.jpg" target="_blank" aria-label="Phóng to ảnh ${title}"><img src="evidence/c${i + 1}.jpg" alt="${title}"></a><button class="cue" data-start="${minutes * 60 + seconds}" aria-label="Xem ${title} lúc ${time}">▶ ${time}</button></div><figcaption><small>${i < 3 ? 'HỌC VIÊN' : 'GIẢNG VIÊN'} · C0${i + 1}</small><h2>${title}</h2><p>${desc}</p><code>record-c${i + 1}.mjs</code></figcaption></figure>`;
 }
 function report() {
 	return `<div class="stats">
@@ -46,8 +49,11 @@ function report() {
 <div><small>VIDEO MINH CHỨNG</small><b>17:25</b> Thời lượng · 1080p</div>
 </div>
 <div class="row toolbar"><div class="switch"><button id="evidence">E2E · Playwright</button><button id="unit">Unit · Jest</button></div><button id="print">In / Lưu PDF</button></div>
-<div id="gallery"><h2>Minh chứng theo hành trình người dùng</h2>
-<p>Ngày 05/12/2026 · Playwright điều khiển Chrome trên dữ liệu demo. Các mốc thời gian tương ứng với video UniPrep_showcase.mp4. Chọn ảnh để mở bản gốc.</p>
+<div id="gallery">
+<div class="row demo-heading"><h2>Video demo UniPrep</h2><a href="https://youtu.be/${demoId}" target="_blank" rel="noopener">Mở trên YouTube ↗</a></div>
+<iframe id="demo" title="UniPrep · Demo 7 luồng E2E với Playwright" src="${demoEmbed}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+<h2>Minh chứng theo hành trình người dùng</h2>
+<p>Ngày 05/12/2026 · Playwright điều khiển Chrome trên dữ liệu demo. Chọn mốc thời gian để phát đoạn tương ứng hoặc chọn ảnh để xem bản gốc.</p>
 <div class="feature">${evidence(0)}</div><div class="gallery">${flows
 		.slice(1)
 		.map((_, i) => evidence(i + 1))
@@ -60,7 +66,17 @@ function report() {
 }
 function bindReport() {
 	const el = (id) => document.getElementById(id);
+	const demo = el('demo');
+	main.querySelectorAll('.cue').forEach((button) => {
+		button.onclick = () => {
+			demo.src = demoEmbed + '?start=' + button.dataset.start + '&autoplay=1';
+			demo.scrollIntoView({ block: 'center' });
+			demo.focus({ preventScroll: true });
+		};
+	});
 	function tab(unit) {
+		if (unit) demo.removeAttribute('src');
+		else if (!demo.hasAttribute('src')) demo.src = demoEmbed;
 		el('units').hidden = !unit;
 		el('gallery').hidden = unit;
 		el('evidence').setAttribute('aria-pressed', !unit);

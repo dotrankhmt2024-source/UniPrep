@@ -137,7 +137,39 @@ figure img {
 	border-radius: 7px;
 	box-shadow: 0 2px 10px #132c5522;
 }
-time {
+.demo-heading {
+	margin-bottom: 14px;
+}
+.demo-heading h2 {
+	margin: 0;
+}
+#demo {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16/9;
+	border: 0;
+	border-radius: 16px;
+	background: #10254e;
+	margin-bottom: 30px;
+}
+.shot {
+	position: relative;
+	align-self: center;
+}
+.cue:hover,
+.cue:focus-visible {
+	background: #214dca;
+}
+@media print {
+	#demo {
+		display: none;
+	}
+	.demo-heading a::after {
+		content: ' ' attr(href);
+	}
+}
+.cue {
+	border: 0;
 	position: absolute;
 	bottom: 22px;
 	right: 22px;
