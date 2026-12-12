@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="vi">
+	<meta charset="utf-8" /><meta
+		name="viewport"
+		content="width=device-width,initial-scale=1"
+	/>
+	<title>UniPrep · Hồ sơ đồ án</title>
+	<style>
+		* {
+			box-sizing: border-box;
+		}
+		body {
+			margin: 0;
+			background: #f3f6fa;
+			color: #142b46;
+			font: 16px/1.65 system-ui;
+		}
+		header {
+			background: #122c48;
+			color: white;
+		}
+		nav,
+		main {
+			max-width: 1080px;
+			margin: auto;
+			padding: 24px;
+		}
+		nav,
+		.row {
+			display: flex;
+			align-items: center;
+			gap: 16px;
+			flex-wrap: wrap;
+		}
+		nav b {
+			font-size: 24px;
+			margin-right: auto;
+		}
+		a {
+			color: #00695e;
+			font-weight: 600;
+			text-decoration: none;
+		}
+		nav a {
+			color: #dae5fa;
+			font-size: 14px;
+		}
+		a:hover,
+		nav a.active {
+			text-decoration: underline;
+			text-underline-offset: 6px;
+			color: #18b89a;
+		}
+		main {
+			padding-top: 44px;
+		}
+		h1 {
+			font-size: clamp(30px, 5vw, 50px);
+			letter-spacing: -0.04em;
+			line-height: 1.15;
+			margin: 10px 0 28px;
+		}
+		h2 {
+			font-size: 21px;
+			margin: 0 0 10px;
+		}
+		p {
+			color: #475b73;
+			max-width: 78ch;
+		}
+		small {
+			font-weight: 700;
+			letter-spacing: 0.12em;
+			color: #087669;
+		}
+		.grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+			gap: 16px;
+			margin: 22px 0;
+		}
+		article,
+		details {
+			padding: 22px;
+			background: white;
+			border: 1px solid #dbe3ec;
+			border-radius: 16px;
+			margin-bottom: 12px;
+			overflow-wrap: anywhere;
+		}
+		.grid article {
+			margin: 0;
+		}
+		summary,
+		select {
+			cursor: pointer;
+			font-weight: 650;
+		}
+		select,
+		input {
+			font: inherit;
+			border: 1px solid #bdccda;
+			background: white;
+			padding: 10px;
+			border-radius: 9px;
+			max-width: 100%;
+		}
+		.edge {
+			display: grid;
+			grid-template-columns: 1fr auto 1fr;
+			gap: 8px;
+			align-items: center;
+			margin: 12px 0;
+		}
+		.edge b {
+			padding: 12px;
+			background: #e7f5f1;
+			border-radius: 8px;
+			font-family: monospace;
+		}
+		.edge b:last-child {
+			background: #ecf1fb;
+		}
+		.bar {
+			height: 12px;
+			border-radius: 8px;
+			background: #ecf1fb;
+			margin: 6px 0 18px;
+		}
+		.bar div {
+			height: 100%;
+			background: #09887b;
+			border-radius: 8px;
+		}
+		.row {
+			justify-content: space-between;
+		}
+		details p {
+			border-top: 1px solid #dde6ee;
+			padding-top: 10px;
+			font-size: 14px;
+		}
+		strong {
+			color: #006e65;
+		}
+		footer {
+			margin: 30px 0;
+			color: #60728a;
+			font-size: 14px;
+		}
+		@media (max-width: 600px) {
+			main,
+			nav,
+			article,
+			details {
+				padding: 14px;
+			}
+			.edge b {
+				font-size: 12px;
+				padding: 6px;
+			}
+			nav {
+				gap: 10px;
+			}
+		}
+		button {
+			padding: 8px 12px;
+			border: 1px solid #b4c9ce;
+			border-radius: 8px;
+			background: white;
+			color: #12545a;
+			cursor: pointer;
+		}
+		button:hover {
+			background: #e7f5f1;
+		}
+		#canvas {
+			overflow: auto;
+			max-height: 70vh;
+			margin: 18px 0;
+			cursor: grab;
+		}
+		#canvas img {
+			width: 100%;
+			display: block;
+		}
+		#viewer:fullscreen {
+			overflow: auto;
+		}
+		#viewer:fullscreen #canvas {
+			max-height: 82vh;
+		}
+	</style>
+	<header><nav></nav></header>
+	<main></main>
+	<script src="project-data.js"></script>
+	<script>
+		const pages = {
+			home: 'Tổng quan',
+			architecture: 'Kiến trúc',
+			database: 'Dữ liệu',
+			testing: 'Kiểm thử',
+			evaluation: 'Đánh giá',
+		};
+		const repo = 'https://github.com/dotrankhmt2024-source/UniPrep';
+		const link = (url, name) => '<a href="' + url + '">' + name + ' ↗</a>';
+		const card = (title, body) =>
+			'<article><h2>' + title + '</h2>' + body + '</article>';
+		const grid = (items) => '<div class="grid">' + items.join('') + '</div>';
+		const edge = (a, r, b) =>
+			'<div class="edge"><b>' +
+			a +
+			'</b><code>' +
+			r +
+			'</code><b>' +
+			b +
+			'</b></div>';
+		const main = document.querySelector('main');
+		const { groups, suites } = snapshot;
+		const cases = suites.flatMap((s) => s[1]);
+		const passed = cases.filter((c) => c[1] === 'passed').length;
+		const info = {
+			architecture: [
+				'Kiến trúc hệ thống',
+				'Từ trình duyệt đến Cloud Run, cơ sở dữ liệu và các dịch vụ AI.',
+			],
+			database: [
+				'Mô hình dữ liệu',
+				'Tra cứu quan hệ giữa các bảng trong 5 cụm ERD.',
+			],
+			testing: [
+				'Kết quả kiểm thử',
+				passed +
+					' / ' +
+					cases.length +
+					' bài Jest đạt · ' +
+					suites.length +
+					' bộ kiểm thử backend.',
+			],
+			evaluation: [
+				'Cảnh báo sớm',
+				'So sánh khả năng phát hiện học viên có nguy cơ bỏ học hoặc không đạt trên OULAD.',
+			],
+		};
+		function bars(rows, i) {
+			return rows
+				.map(
+					([name, v]) =>
+						'<div class="row">' +
+						name +
+						'<strong>' +
+						(v === null
+							? '—'
+							: i === 1 || i === 2
+								? (v * 100).toFixed(1) + '%'
+								: v.toFixed(3)) +
+						'</strong></div><div class="bar"><div style="width:' +
+						v * 100 +
+						'%"></div></div>',
+				)
+				.join('');
+		}
+		function render() {
+			const hash = location.hash.slice(1);
+			const id = Object.hasOwn(pages, hash) ? hash : 'home';
+			document.querySelector('nav').innerHTML =
+				'<b>UniPrep</b>' +
+				Object.entries(pages)
+					.map(
+						([k, v]) =>
+							'<a class="' +
+							(id === k ? 'active' : '') +
+							'" href="#' +
+							k +
+							'">' +
+							v +
+							'</a>',
+					)
+					.join('') +
+				link('https://uniprep.pods.io.vn/docs', 'API');
+			let body = '';
+			if (id === 'home')
+				body =
+					'<p>UniPrep kết hợp quản lý học tập, trợ giảng AI và cảnh báo sớm để giảng viên có thể hỗ trợ học viên kịp thời.</p><div class="row">' +
+					link('https://uniprep.pods.io.vn', 'Mở ứng dụng') +
+					link(repo + '#try-it-online', 'Tài khoản dùng thử') +
+					link(repo, 'Mã nguồn và cài đặt') +
+					link('https://uniprep.pods.io.vn/docs-json', 'OpenAPI JSON') +
+					'</div>' +
+					grid(
+						Object.entries(info).map(([k, [title, desc]], i) =>
+							card(
+								'<small>0' + (i + 1) + '</small><br>' + title,
+								'<p>' + desc + '</p><a href="#' + k + '">Xem chi tiết →</a>',
+							),
+						),
+					);
+			if (id === 'architecture')
+				body =
+					card(
+						'Triển khai trên Google Cloud',
+						edge('React + Vite', '⇄ HTTPS ⇄', 'Cloud Run · NestJS') +
+							'<p>GitHub Actions triển khai khi nhánh main thay đổi mã ứng dụng. NestJS phục vụ cả bản build React và API trong cùng container.</p>' +
+							edge('NestJS', 'TypeORM →', 'Supabase · PostgreSQL') +
+							edge('NestJS', 'uploads →', 'Cloud Storage') +
+							edge('AI Tutor', '⇄ API ⇄', 'DeepSeek') +
+							'Trợ giảng dùng công cụ tra cứu nội dung học phần. Hệ thống lưu phiên hỏi đáp và các bước gọi công cụ.',
+					) +
+					card(
+						'Luồng cảnh báo sớm',
+						'<ol><li>Ghi nhận hoạt động học, tiến độ và kết quả bài tập.</li><li>clingo-wasm chạy luật ASP để xác định tín hiệu rủi ro.</li><li>Mô hình logistic tổng hợp tín hiệu thành điểm nguy cơ.</li><li>ASP đề xuất đối tượng và hành động theo khả năng hỗ trợ của giảng viên.</li><li>Giảng viên duyệt, gửi thông báo và theo dõi thay đổi.</li></ol><a href="#evaluation">Xem kết quả thực nghiệm →</a>',
+					);
+			if (id === 'database')
+				body =
+					'<p>ERD Chen · Hình chữ nhật là thực thể, hình thoi là quan hệ, oval là thuộc tính. Khóa chính được gạch chân. 1 và N biểu thị một và nhiều. Sơ đồ minh họa các quan hệ và thuộc tính chính.</p><article id="viewer"><div class="row"><select aria-label="Cụm dữ liệu"><option value="overview">Tổng quan UniPrep</option>' +
+					groups
+						.map(([g], i) => '<option value="' + i + '">' + g + '</option>')
+						.join('') +
+					'</select><div><button id="minus" aria-label="Thu nhỏ">−</button> <button id="fit">Vừa khung</button> <button id="plus" aria-label="Phóng to">+</button> <button id="full">Toàn màn hình</button></div></div><div id="canvas"><img alt="Sơ đồ Chen" draggable="false"></div><div class="row"><a id="svg" target="_blank">Mở SVG ↗</a><a id="draw" download>Tải Draw.io ↓</a></div></article><details><summary>Tra cứu quan hệ theo tài liệu thiết kế</summary><p>Danh sách theo bản b22d9a3, có thể khác schema hiện hành. || là một, o{ là không hoặc nhiều. Chọn cụm ở trên để giới hạn kết quả.</p><input aria-label="Tên bảng" placeholder="Tìm tên bảng"><section></section></details>' +
+					link(
+						repo + '/blob/b22d9a3/docs/02-specs/database-design.md',
+						'Tài liệu và ERD đầy đủ',
+					);
+			if (id === 'testing')
+				body =
+					grid([
+						card(
+							'Jest · Backend',
+							'<strong>' +
+								passed +
+								' / ' +
+								cases.length +
+								' đạt</strong><br>' +
+								suites.length +
+								' bộ · 12/12/2026 · b22d9a3',
+						),
+						card(
+							'E2E · Chưa chạy',
+							'Supertest và Playwright cần môi trường kiểm thử riêng. Chưa đo độ phủ mã nguồn.',
+						),
+					]) +
+					'<p>Chạy tại thư mục backend với <code>npm test -- --runInBand</code>. Mở từng bộ để xem kết quả.</p>' +
+					suites
+						.map(
+							([name, tests]) =>
+								'<details><summary>' +
+								name +
+								' · ' +
+								tests.length +
+								'</summary>' +
+								tests
+									.map(
+										([title, state, ms]) =>
+											'<p>' +
+											title.replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
+											'<br><strong>' +
+											state +
+											' · ' +
+											ms +
+											' ms</strong></p>',
+									)
+									.join('') +
+								'</details>',
+						)
+						.join('') +
+					link(
+						repo + '/blob/b22d9a3/testing_guild.md',
+						'Hướng dẫn kiểm thử thủ công',
+					);
+			if (id === 'evaluation')
+				body =
+					'<p>OULAD · Hiệu chỉnh trên 2013B và 2013J. Tập đánh giá 2014B và 2014J có 59.551 dòng theo từng mốc, 40,8% mang nhãn bỏ học hoặc không đạt.</p><article><h2>So sánh phương pháp</h2><select aria-label="Chỉ số"><option>AUC</option><option>Precision</option><option>Recall</option><option>F1</option></select><section style="margin-top:16px"></section>ASP kết hợp logistic đạt AUC 0,760, thấp hơn mức 0,796 của mô hình tham chiếu. Mỗi tín hiệu ASP có thể được giải thích bằng luật cụ thể. Chỉ cảnh báo mức cao nâng precision lên 83,8% nhưng recall giảm còn 38,4%.</article>' +
+					card(
+						'AUC theo ngày dự đoán',
+						bars(
+							[28, 56, 84, 112].map((d, i) => [
+								'Ngày ' + d,
+								[0.705, 0.763, 0.792, 0.839][i],
+							]),
+							0,
+						) +
+							'<p>Kết quả trên OULAD chưa chứng minh tác động của can thiệp đối với người học UniPrep.</p>',
+					) +
+					'<p>Kuzilek, Hlosta & Zdrahal (2017) · OULAD · CC BY 4.0</p>' +
+					link(
+						repo +
+							'/blob/b22d9a3/docs/03-architecture/risk-evaluation-oulad.md',
+						'Báo cáo thực nghiệm',
+					);
+			main.innerHTML =
+				'<small>ĐỒ ÁN TỔNG HỢP / NHÓM 16</small><h1>' +
+				(id === 'home' ? 'Hồ sơ đồ án UniPrep' : info[id][0]) +
+				'</h1>' +
+				body +
+				'<footer>UniPrep · 2026 &nbsp; / &nbsp; <a href="#home">Tổng quan</a></footer>';
+			const select = main.querySelector('select'),
+				out = main.querySelector('section');
+			if (id === 'database') {
+				const input = main.querySelector('input');
+				const canvas = main.querySelector('#canvas'),
+					img = canvas.querySelector('img');
+				let zoom = 1;
+				function resize(z) {
+					zoom = Math.max(1, Math.min(6, z));
+					img.style.width = zoom * 100 + '%';
+					img.style.maxHeight = zoom === 1 ? '68vh' : 'none';
+					img.style.objectFit = 'contain';
+				}
+				main.querySelector('#plus').onclick = () => resize(zoom * 1.4);
+				main.querySelector('#minus').onclick = () => resize(zoom / 1.4);
+				main.querySelector('#fit').onclick = () => resize(1);
+				const full = main.querySelector('#full');
+				full.onclick = () =>
+					document.fullscreenElement
+						? document.exitFullscreen()
+						: main.querySelector('#viewer').requestFullscreen();
+				full.hidden = !document.fullscreenEnabled;
+				document.onfullscreenchange = () =>
+					(full.textContent = document.fullscreenElement
+						? 'Thu gọn'
+						: 'Toàn màn hình');
+				canvas.onpointerdown = (e) => {
+					if (e.pointerType === 'mouse') canvas.setPointerCapture(e.pointerId);
+				};
+				canvas.onpointermove = (e) => {
+					if (
+						canvas.hasPointerCapture(e.pointerId) &&
+						e.pointerType === 'mouse'
+					)
+						canvas.scrollBy(-e.movementX, -e.movementY);
+				};
+				select.onchange = () => {
+					const base = 'erd/' + select.value;
+					img.src = main.querySelector('#svg').href = base + '.svg';
+					main.querySelector('#draw').href = base + '.drawio';
+					resize(1);
+					input.oninput();
+				};
+				input.oninput = () => {
+					out.innerHTML =
+						(select.value === 'overview'
+							? groups.flatMap((g) => g[1])
+							: groups[select.value][1]
+						)
+							.filter(([a, , b]) =>
+								(a + ' ' + b).includes(input.value.trim().toLowerCase()),
+							)
+							.map((r) => edge(...r))
+							.join('') || 'Không tìm thấy bảng trong cụm này.';
+				};
+				select.onchange();
+			}
+			if (id === 'evaluation') {
+				select.onchange = () => {
+					const i = select.selectedIndex;
+					out.innerHTML = bars(
+						[
+							['ASP + logistic · từ mức trung bình', 0.76, 0.594, 0.746, 0.661],
+							['ASP + logistic · chỉ mức cao', null, 0.838, 0.384, 0.526],
+							['ASP thuần', 0.715, 0.493, 0.863, 0.628],
+							['Logistic · 12 đặc trưng liên tục', 0.796, 0.59, 0.792, 0.677],
+						].map((r) => [r[0], r[i + 1]]),
+						i,
+					);
+				};
+				select.onchange();
+			}
+			scrollTo(0, 0);
+		}
+		window.onhashchange = render;
+		render();
+	</script>
+</html>
